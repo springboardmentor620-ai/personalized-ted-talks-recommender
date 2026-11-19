@@ -1,0 +1,4 @@
+method,precision,recall,ndcg,map
+collaborative,0.0242,0.1011,0.0686,0.0449
+content,0.0164,0.0845,0.0543,0.0365
+hybrid,0.0236,0.1149,0.0771,0.0527
