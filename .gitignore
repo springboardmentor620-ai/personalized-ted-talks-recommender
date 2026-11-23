@@ -151,13 +151,25 @@ activemq-data/
 
 # Environments
 .env
+.env.local
+.env.production
+.env.development
+.env.*
+!.env.example
 .envrc
+.venv/
 .venv
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Local cleanup archive (excluded from Git tracking)
+local_cleanup_archive/
 
 # Spyder project settings
 .spyderproject
@@ -218,3 +230,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Node & Frontend dependencies
+node_modules/
+dist/
+
+# Large Idiap raw dataset files (> 100 MB each)
+data/TED_dataset/
+
