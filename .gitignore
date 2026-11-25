@@ -219,3 +219,5 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 data/processed/ted_talks_cleaned.csv
+data/raw/
+data/processed/ted_talks_cleaned_backup.csv
