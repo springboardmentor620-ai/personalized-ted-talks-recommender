@@ -1,0 +1,1 @@
+{"status":"healthy","service":"talkwise-backend","version":"1.0.0","timestamp":"2026-11-27T08:13:52.545Z","uptime_seconds":7,"dependencies":{"database":"connected","ml_service":"connected"}}

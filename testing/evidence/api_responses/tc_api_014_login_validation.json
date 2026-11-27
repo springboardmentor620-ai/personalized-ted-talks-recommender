@@ -1,0 +1,1 @@
+{"error":"Bad Request","message":"Validation failed","details":[{"field":"identifier","message":"Identifier must be at least 3 characters"},{"field":"password","message":"Required"}]}
