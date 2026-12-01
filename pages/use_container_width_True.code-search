@@ -1,0 +1,39 @@
+# Query: use_container_width=True
+# ContextLines: 1
+
+8 results - 3 files
+
+personalized-ted-talks-recommender\app.py:
+  181              args=(topic,),
+  182:             width="stretch"
+  183          )
+
+personalized-ted-talks-recommender\pages\2_Model_Insights.py:
+  196  
+  197:     st.plotly_chart(style_chart(fig), width="stretch")
+  198  
+
+  239  
+  240:         st.plotly_chart(style_chart(fig), width="stretch")
+  241  
+
+  261      metadata[display_columns].head(15),
+  262:     width="stretch",
+  263      hide_index=True
+
+personalized-ted-talks-recommender\pages\3_Evaluation.py:
+  214      display_results[display_columns],
+  215:     width="stretch",
+  216      hide_index=True
+
+  248  
+  249: st.plotly_chart(style_chart(fig), width="stretch")
+  250  
+
+  283  
+  284: st.plotly_chart(style_chart(fig2), width="stretch")
+  285  
+
+  354      mime="text/csv",
+  355:     width="stretch"
+  356  )
