@@ -8,6 +8,7 @@ Developer: Shaheed Shaik
 import os
 import ast
 import html
+import pickle
 import random
 import numpy as np
 import pandas as pd
@@ -312,19 +313,19 @@ def inject_design_system():
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
 
-    /* Featured Spotlight Hero Card (TED / Netflix Style Split Layout) */
+    /* Featured Spotlight Hero Card (TED / Netflix Style Compact Split Layout) */
     .seed-spotlight {
         display: grid;
-        grid-template-columns: minmax(260px, 380px) 1fr;
-        gap: 1.75rem;
+        grid-template-columns: minmax(220px, 300px) 1fr;
+        gap: 1.35rem;
         align-items: center;
         background: linear-gradient(135deg, #FFFFFF 0%, #FFF7F6 100%);
         background: linear-gradient(135deg var(--in-oklab), #FFFFFF 0%, #FFF7F6 100%);
         border: 1px solid var(--border-subtle);
-        border-radius: 20px;
-        padding: 1.5rem;
-        margin: 1.1rem 0 1.75rem 0;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), 0 14px 32px -8px rgba(15, 23, 42, 0.07);
+        border-radius: 18px;
+        padding: 1.15rem 1.35rem;
+        margin: 0.75rem 0 1.25rem 0;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), 0 12px 26px -8px rgba(15, 23, 42, 0.06);
     }
     @media (max-width: 860px) {
         .seed-spotlight {
@@ -759,7 +760,9 @@ def load_recommender_system():
     df["top_vibes"] = top_vibes_list
     df["primary_vibe"] = primary_vibe_list
 
-    # Load sparse matrices and compute pairwise similarities
+    # Load sparse matrices, vectorizer, and compute pairwise similarities
+    with open(os.path.join(model_dir, "tfidf_vectorizer.pkl"), "rb") as vf:
+        tfidf_vectorizer = pickle.load(vf)
     tfidf_matrix = sparse.load_npz(os.path.join(model_dir, "tfidf_matrix.npz"))
     user_item_matrix = sparse.load_npz(os.path.join(model_dir, "user_item_matrix.npz"))
 
@@ -774,11 +777,11 @@ def load_recommender_system():
     popular_tags = sorted({tag for tag_set in tags_list for tag in tag_set})
     all_vibes = sorted(list(positive_vibes))
 
-    return df, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes
+    return df, tfidf_vectorizer, tfidf_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes
 
 
 with st.spinner("Loading recommendation engine..."):
-    df, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes = load_recommender_system()
+    df, tfidf_vectorizer, tfidf_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes = load_recommender_system()
 
 
 # ==============================================================================
@@ -815,8 +818,8 @@ def parse_tags_list(raw_tags) -> list:
         return []
 
 
-def find_matching_talks(query: str, limit: int = 25) -> list:
-    """Searches across Titles, Speakers, Events, and Tags."""
+def find_matching_talks(query: str, limit: int = 24) -> list:
+    """Searches across Titles, Speakers, Events, Tags, plus semantic TF-IDF fallback."""
     if not query or not str(query).strip():
         return []
     q = str(query).strip().lower()
@@ -827,7 +830,73 @@ def find_matching_talks(query: str, limit: int = 25) -> list:
     event_hits = df[df["event"].str.lower().str.contains(q, na=False, regex=False)]
 
     combined = pd.concat([title_hits, speaker_hits, tag_hits, event_hits]).drop_duplicates(subset=["title"])
-    return list(combined["title"].head(limit))
+    results = list(combined["title"].head(limit))
+
+    # Semantic TF-IDF fallback & expansion when fewer than `limit` exact hits exist
+    if len(results) < limit:
+        try:
+            q_vec = tfidf_vectorizer.transform([q])
+            sims = cosine_similarity(q_vec, tfidf_matrix).flatten()
+            semantic_order = np.argsort(sims)[::-1]
+            seen = set(results)
+            for idx in semantic_order:
+                if sims[idx] <= 0.03:
+                    break
+                title = df.iloc[idx]["title"]
+                if title not in seen:
+                    results.append(title)
+                    seen.add(title)
+                if len(results) >= limit:
+                    break
+        except Exception:
+            pass
+
+    return results
+
+
+def merge_search_and_recommendations(
+    search_matches: list,
+    query_talk,
+    recs: list,
+    top_n: int,
+    duration_filter: str,
+    vibe_filter: str,
+    sort_by: str
+) -> list:
+    """Includes direct matching talks alongside recommended talks when searching."""
+    if not search_matches:
+        return recs
+
+    seed_title = str(query_talk["title"]) if query_talk is not None else ""
+    seen = {seed_title}
+    merged = []
+
+    for m_title in search_matches:
+        if m_title in seen:
+            continue
+        match_rows = df[df["title"] == m_title]
+        if match_rows.empty:
+            continue
+        row = match_rows.iloc[0]
+        if not passes_filters(row, duration_filter, vibe_filter):
+            continue
+        row_dict = row.to_dict()
+        row_dict["match_score"] = 95.0 - min(len(merged) * 1.5, 15.0)
+        row_dict["shared_tags"] = []
+        row_dict["reason_html"] = "Direct <strong>search match</strong> for your query"
+        merged.append(row_dict)
+        seen.add(m_title)
+        if len(merged) >= max(3, top_n // 2):
+            break
+
+    for r in recs:
+        if r["title"] not in seen:
+            merged.append(r)
+            seen.add(r["title"])
+        if len(merged) >= top_n:
+            break
+
+    return sort_recommendations(merged[:top_n], sort_by)
 
 
 def sort_recommendations(recs: list, sort_by: str) -> list:
@@ -1151,7 +1220,7 @@ with st.sidebar:
     st.html("<hr style='margin:14px 0; border:none; border-top:1px solid #E2E8F0;'/>")
 
     st.html("<div style='font-size:0.78rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px;'>Refine &amp; Filter</div>")
-    top_n_count = st.slider("Results shown", min_value=3, max_value=12, value=6, step=3)
+    top_n_count = st.slider("Results shown", min_value=3, max_value=24, value=6, step=3)
 
     vibe_choice = st.selectbox(
         "Audience mood",
@@ -1234,10 +1303,10 @@ with tab_discover:
     with col_shuffle:
         st.button("Surprise Me", type="primary", width="stretch", on_click=_shuffle_talk_cb)
 
-    # Smart Multi-Field Search Results
+    # Smart Multi-Field + Semantic Search
     query_str = search_val.strip() if search_val else ""
+    matched_talks = find_matching_talks(query_str, limit=24) if query_str else []
     if query_str:
-        matched_talks = find_matching_talks(query_str, limit=20)
         if matched_talks:
             if len(matched_talks) == 1:
                 if st.session_state.selected_talk != matched_talks[0]:
@@ -1246,7 +1315,7 @@ with tab_discover:
             else:
                 sel_idx = matched_talks.index(st.session_state.selected_talk) if st.session_state.selected_talk in matched_talks else 0
                 chosen_match = st.selectbox(
-                    f"Found {len(matched_talks)} talks matching \"{query_str}\":",
+                    f"Found {len(matched_talks)} talks matching \"{query_str}\" (pick spotlight talk — all matches & similar videos appear below):",
                     options=matched_talks,
                     index=sel_idx,
                     key="search_results_dropdown"
@@ -1258,7 +1327,7 @@ with tab_discover:
                     st.session_state.selected_talk = matched_talks[0]
                     st.rerun()
         else:
-            st.info(f"No talks matched \"{query_str}\". Try searching another speaker, event, or pick one below.")
+            st.info(f"No talks matched \"{query_str}\". Try another speaker, topic, or click one of the featured topics below.")
 
     # Quick Featured Talks
     quick_picks = [
@@ -1273,7 +1342,7 @@ with tab_discover:
         with pick_cols[i]:
             st.button(label, key=f"quick_{i}", width="stretch", on_click=_select_talk_cb, args=(full_title,))
 
-    # Compute Hybrid Recommendations
+    # Compute Hybrid Recommendations (+ merge search hits if actively searching)
     query_talk, recs = get_hybrid_recommendations(
         query_title=st.session_state.selected_talk,
         strategy=strategy,
@@ -1283,6 +1352,14 @@ with tab_discover:
         vibe_filter=vibe_choice,
         sort_by=sort_choice
     )
+    if matched_talks and query_talk is not None:
+        recs = merge_search_and_recommendations(
+            matched_talks, query_talk, recs,
+            top_n=top_n_count,
+            duration_filter=duration_choice,
+            vibe_filter=vibe_choice,
+            sort_by=sort_choice
+        )
 
     if query_talk is not None:
         render_featured_hero(query_talk)
@@ -1297,9 +1374,10 @@ with tab_discover:
         # Recommended Section Toolbar
         current_title = str(query_talk["title"])
         is_saved = current_title in st.session_state.watchlist
+        section_label = f"Matching & Similar Talks ({len(recs)} Videos)" if matched_talks else f"Recommended Next ({len(recs)} Videos)"
         col_head, col_save, col_pivot = st.columns([3.2, 1.3, 1.6])
         with col_head:
-            st.html(f"<div class='section-heading'>Recommended Next ({len(recs)})</div>")
+            st.html(f"<div class='section-heading'>{section_label}</div>")
         with col_save:
             btn_label = "Saved to Watchlist ✓" if is_saved else "+ Save Talk"
             if st.button(btn_label, key="toggle_watchlist_btn", width="stretch"):
