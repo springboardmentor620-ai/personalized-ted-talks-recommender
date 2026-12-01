@@ -690,16 +690,6 @@ def inject_design_system():
         letter-spacing: -0.015em;
         margin: 0.25rem 0 0.75rem 0;
     }
-
-    /* Mini Comparison Cards inside Model Insights */
-    .compare-box {
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 14px;
-        padding: 1rem 1.15rem;
-        margin-bottom: 0.75rem;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-    }
 </style>
 """)
 
@@ -899,9 +889,9 @@ def get_hybrid_recommendations(
     s_cf_norm = (s_cf - cf_min) / (cf_max - cf_min + 1e-9)
     s_cf_norm[idx] = -1e9
 
-    if strategy == "Content-Based (TF-IDF)":
+    if strategy in ("Topic & Script Match", "Content-Based (TF-IDF)"):
         final_scores = s_c_norm
-    elif strategy == "Collaborative Filtering (SVD)":
+    elif strategy in ("Audience Favorites", "Collaborative Filtering (SVD)"):
         final_scores = s_cf_norm
     else:
         final_scores = alpha * s_c_norm + (1.0 - alpha) * s_cf_norm
@@ -1135,19 +1125,19 @@ with st.sidebar:
         </div>
     """)
 
-    st.html("<div style='font-size:0.78rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px;'>Engine Strategy</div>")
+    st.html("<div style='font-size:0.78rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px;'>Match Style</div>")
     strategy = st.radio(
-        "Recommendation Strategy",
-        options=["Hybrid (Recommended)", "Content-Based (TF-IDF)", "Collaborative Filtering (SVD)"],
+        "Match Style",
+        options=["Smart Blend (Recommended)", "Topic & Script Match", "Audience Favorites"],
         index=0,
         label_visibility="collapsed"
     )
 
     alpha_val = 0.70
-    if strategy == "Hybrid (Recommended)":
-        st.html("<div style='margin-top:10px; font-weight:650; font-size:0.84rem; color:#0F172A;'>Content vs. Audience Blend</div>")
+    if strategy == "Smart Blend (Recommended)":
+        st.html("<div style='margin-top:10px; font-weight:650; font-size:0.84rem; color:#0F172A;'>Topic vs. Audience Mix</div>")
         alpha_val = st.slider(
-            "Hybrid Alpha",
+            "Topic vs. Audience Mix",
             min_value=0.0,
             max_value=1.0,
             value=0.70,
@@ -1155,7 +1145,7 @@ with st.sidebar:
             label_visibility="collapsed"
         )
         col_c, col_cf = st.columns(2)
-        col_c.html(f"<span style='font-size:0.78rem; color:#475569;'>Content: <b>{int(alpha_val * 100)}%</b></span>")
+        col_c.html(f"<span style='font-size:0.78rem; color:#475569;'>Topic: <b>{int(alpha_val * 100)}%</b></span>")
         col_cf.html(f"<span style='font-size:0.78rem; color:#475569;'>Audience: <b>{int((1.0 - alpha_val) * 100)}%</b></span>")
 
     st.html("<hr style='margin:14px 0; border:none; border-top:1px solid #E2E8F0;'/>")
@@ -1204,13 +1194,13 @@ st.html(f"""
         <div class="brand-lockup">
             <span class="ted-badge">TED</span>
             <div>
-                <h1 class="brand-title">Talks Discovery Engine</h1>
-                <p class="brand-subtitle">Hybrid NLP &amp; Matrix Factorization Personalized Streaming Guide</p>
+                <h1 class="brand-title">Talks Discovery</h1>
+                <p class="brand-subtitle">Personalized TED Talk Recommendations Tailored to Your Interests &amp; Mood</p>
             </div>
         </div>
         <div class="header-meta-pills">
             <span class="meta-pill">{len(df):,} Curated Talks</span>
-            <span class="meta-pill">{len(popular_tags):,} Topic Tags</span>
+            <span class="meta-pill">{len(popular_tags):,} Topics</span>
         </div>
     </header>
 """)
@@ -1220,11 +1210,10 @@ st.html(f"""
 # 9. NAVIGATION TABS
 # ==============================================================================
 watchlist_count = len(st.session_state.watchlist)
-tab_discover, tab_topics, tab_watchlist, tab_insights = st.tabs([
+tab_discover, tab_topics, tab_watchlist = st.tabs([
     "Discover Talks",
     "Topic Collections & Moods",
-    f"Saved Watchlist ({watchlist_count})",
-    "Model Insights"
+    f"Saved Watchlist ({watchlist_count})"
 ])
 
 
@@ -1417,74 +1406,3 @@ with tab_watchlist:
         render_talk_cards_grid(saved_items, score_label="Saved")
     else:
         st.info("Your watchlist is empty. Click '+ Save Talk' under any featured talk in 'Discover Talks' to save it here.")
-
-
-# ------------------------------------------------------------------------------
-# TAB 4: MODEL INSIGHTS & LIVE STRATEGY COMPARISON
-# ------------------------------------------------------------------------------
-with tab_insights:
-    st.html("<div class='section-heading'>Live Strategy Comparison for Current Talk</div>")
-    st.caption(f"Comparing top 3 recommendations for \"{st.session_state.selected_talk}\" across all three ML architectures:")
-
-    col_m1, col_m2, col_m3 = st.columns(3)
-    compare_models = [
-        ("Content-Based (TF-IDF)", col_m1, "Strictly matches transcripts & tags"),
-        ("Collaborative Filtering (SVD)", col_m2, "Latent audience co-rating patterns"),
-        ("Hybrid Engine (α = 0.70)", col_m3, "Balanced accuracy + serendipity")
-    ]
-    for model_name, col_target, subtitle in compare_models:
-        _, comp_recs = get_hybrid_recommendations(
-            query_title=st.session_state.selected_talk,
-            strategy=model_name,
-            alpha=0.70,
-            top_n=3,
-            duration_filter="All Durations",
-            vibe_filter="All Moods",
-            sort_by="Best Match"
-        )
-        with col_target:
-            rows_html = "".join(
-                f"<li style='margin-bottom:6px; font-size:0.84rem;'><strong>{html.escape(r['title'])}</strong><br><span style='color:#64748B; font-size:0.78rem;'>{html.escape(r['main_speaker'])} · {r['match_score']:.1f}%</span></li>"
-                for r in comp_recs
-            )
-            st.html(
-                f'<div class="compare-box">'
-                f'<div style="font-weight:750; font-size:0.95rem; color:#0F172A; margin-bottom:2px;">{html.escape(model_name)}</div>'
-                f'<div style="font-size:0.78rem; color:#64748B; margin-bottom:10px;">{subtitle}</div>'
-                f'<ol style="padding-left:18px; margin:0;">{rows_html}</ol>'
-                f'</div>'
-            )
-
-    st.html("<hr style='margin:1.5rem 0; border:none; border-top:1px solid #E2E8F0;'/>")
-    st.html("<div class='section-heading'>Offline Ranking Quality Benchmarks (257 Validated Queries)</div>")
-
-    benchmark_data = {
-        "Model Strategy": [
-            "Random Baseline",
-            "Collaborative Filtering (SVD, k=20)",
-            "Content-Based (TF-IDF Cosine)",
-            "Hybrid Recommender (α = 0.70) [Production]"
-        ],
-        "Precision@5": ["0.0389", "0.0389", "0.4296", "0.4156"],
-        "Recall@10": ["0.0046", "0.0057", "0.0797", "0.0701"],
-        "NDCG@10": ["0.0395", "0.0361", "0.4237", "0.4039"],
-        "MAP@10": ["0.0141", "0.0122", "0.2969", "0.2821"],
-        "Diversity (ILD)": ["0.9492", "0.9489", "0.8871", "0.8925"],
-        "Catalog Coverage": ["63.33%", "62.75%", "57.22%", "57.57%"]
-    }
-    st.dataframe(pd.DataFrame(benchmark_data), width="stretch", hide_index=True)
-
-    st.html("<hr style='margin:1.5rem 0; border:none; border-top:1px solid #E2E8F0;'/>")
-
-    col_fig1, col_fig2 = st.columns(2)
-    with col_fig1:
-        if os.path.exists("docs/figures/11_evaluation_metrics_comparison.png"):
-            st.image("docs/figures/11_evaluation_metrics_comparison.png", caption="Figure 11: Ranking Quality Benchmark Comparison", width="stretch")
-        if os.path.exists("docs/figures/13_hybrid_alpha_sensitivity.png"):
-            st.image("docs/figures/13_hybrid_alpha_sensitivity.png", caption="Figure 13: Alpha Weight Sensitivity Analysis", width="stretch")
-
-    with col_fig2:
-        if os.path.exists("docs/figures/12_ndcg_precision_curve.png"):
-            st.image("docs/figures/12_ndcg_precision_curve.png", caption="Figure 12: Precision@10 vs. Recall@10 Frontier", width="stretch")
-        if os.path.exists("docs/figures/14_model_tradeoff_radar.png"):
-            st.image("docs/figures/14_model_tradeoff_radar.png", caption="Figure 14: Multi-Dimensional Trade-Off Radar", width="stretch")
