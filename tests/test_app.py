@@ -1,0 +1,185 @@
+"""
+Comprehensive Application Test Suite for the TED Talks Discovery App.
+Covers Data Integrity, ML Inference & Search, UI Functional Flows, Edge Cases,
+HTML/XSS Safety, and Latency Benchmarks.
+"""
+
+import os
+import ast
+import time
+import pickle
+import unittest
+import pandas as pd
+from scipy import sparse
+from streamlit.testing.v1 import AppTest
+
+APP_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "app.py"))
+
+
+class TestDataAndArtifactsIntegrity(unittest.TestCase):
+    """Suite 1: Validates preprocessed dataset schema, URLs, thumbnails, and saved ML models."""
+
+    def test_required_files_exist(self):
+        required_paths = [
+            "app.py",
+            "data/processed/ted_talks_cleaned.csv",
+            "models/tfidf_vectorizer.pkl",
+            "models/tfidf_matrix.npz",
+            "models/user_item_matrix.npz",
+            ".streamlit/config.toml",
+        ]
+        for path in required_paths:
+            self.assertTrue(os.path.exists(path), f"Missing required deployment file: {path}")
+
+    def test_dataset_schema_and_clean_urls(self):
+        df = pd.read_csv("data/processed/ted_talks_cleaned.csv")
+        self.assertEqual(len(df), 2550)
+        for col in ["title", "main_speaker", "description", "tags", "url", "views", "duration_minutes", "ratings", "related_talks", "transcript"]:
+            self.assertIn(col, df.columns)
+        # Ensure URLs contain no embedded whitespace/newlines
+        sample_urls = df["url"].astype(str).str.strip()
+        self.assertTrue(all(u.startswith("https://www.ted.com/talks/") for u in sample_urls.head(50)))
+
+    def test_thumbnail_coverage_exceeds_90_percent(self):
+        df = pd.read_csv("data/processed/ted_talks_cleaned.csv")
+        hero_map = {}
+        for raw_rel in df["related_talks"]:
+            try:
+                for item in ast.literal_eval(str(raw_rel)):
+                    t = str(item.get("title", "")).strip().lower()
+                    h = str(item.get("hero", "")).strip()
+                    if t and h:
+                        hero_map[t] = h
+            except Exception:
+                pass
+        matched = sum(1 for t in df["title"] if str(t).strip().lower() in hero_map)
+        coverage = matched / float(len(df))
+        self.assertGreater(coverage, 0.90, f"Expected >90% thumbnail coverage, got {coverage:.2%}")
+
+    def test_model_matrices_dimensions_match_catalog(self):
+        with open("models/tfidf_vectorizer.pkl", "rb") as f:
+            vec = pickle.load(f)
+        tfidf = sparse.load_npz("models/tfidf_matrix.npz")
+        user_item = sparse.load_npz("models/user_item_matrix.npz")
+
+        self.assertEqual(tfidf.shape[0], 2550)
+        self.assertEqual(user_item.shape[1], 2550)
+        self.assertGreater(len(vec.vocabulary_), 1000)
+
+
+class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
+    """Suites 2-5: Functional UI, Multi-Video Search, Filters, Security, Edge Cases, and Latency."""
+
+    @classmethod
+    def setUpClass(cls):
+        """Bootstraps the Streamlit AppTest harness once to test cached runtime performance."""
+        t0 = time.perf_counter()
+        cls.at = AppTest.from_file(APP_PATH, default_timeout=25)
+        cls.at.run()
+        cls.cold_start_sec = time.perf_counter() - t0
+
+    def _get_talk_grids(self, app_test):
+        return [h.body for h in app_test.get("html") if '<section class="talk-grid">' in h.body]
+
+    def test_01_initial_render_and_no_exceptions(self):
+        self.assertFalse(self.at.exception, f"App raised exception on load: {self.at.exception}")
+        grids = self._get_talk_grids(self.at)
+        self.assertGreaterEqual(len(grids), 2, "Expected Discover & Topic Collection grids")
+        # Default discover grid renders 6 recommendation cards
+        self.assertEqual(grids[0].count('<article class="talk-card"'), 6)
+        self.assertEqual(grids[0].count("Watch on TED.com"), 6)
+
+    def test_02_html_escaping_and_zero_markdown_codeblock_leak(self):
+        for md in self.at.markdown:
+            self.assertNotIn("<article", md.value)
+            self.assertNotIn('<section class="talk-grid"', md.value)
+        grids = self._get_talk_grids(self.at)
+        for grid_html in grids:
+            self.assertNotIn("<script", grid_html.lower())
+
+    def test_03_speaker_search_returns_multiple_videos(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+        at.text_input(key="search_bar_input").set_value("Ken Robinson").run()
+        self.assertFalse(at.exception)
+        dropdown = at.selectbox(key="search_results_dropdown")
+        self.assertGreaterEqual(len(dropdown.options), 4)
+        grids = self._get_talk_grids(at)
+        self.assertEqual(grids[0].count('<article class="talk-card"'), 6)
+
+    def test_04_semantic_phrase_search_fallback(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+        at.text_input(key="search_bar_input").set_value("how to overcome fear and build confidence").run()
+        self.assertFalse(at.exception)
+        dropdown = at.selectbox(key="search_results_dropdown")
+        self.assertGreaterEqual(len(dropdown.options), 10)
+
+    def test_05_empty_and_nonsense_search_edge_case(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+        at.text_input(key="search_bar_input").set_value("xyzqwertyuiop_nonexistent_999").run()
+        self.assertFalse(at.exception)
+        info_msgs = [i.value for i in at.info]
+        self.assertTrue(any("No talks matched" in msg for msg in info_msgs))
+
+    def test_06_quick_picks_and_surprise_me_shuffle(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+        at.button(key="quick_2").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["selected_talk"], "The power of vulnerability")
+
+        for btn in at.button:
+            if btn.label == "Surprise Me":
+                btn.click().run()
+                break
+        self.assertFalse(at.exception)
+
+    def test_07_watchlist_save_and_clear_workflow(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+        initial_talk = at.session_state["selected_talk"]
+        at.button(key="toggle_watchlist_btn").click().run()
+        self.assertFalse(at.exception)
+        self.assertIn(initial_talk, at.session_state["watchlist"])
+
+        # Toggle again removes it cleanly
+        at.button(key="toggle_watchlist_btn").click().run()
+        self.assertNotIn(initial_talk, at.session_state["watchlist"])
+
+    def test_08_sidebar_strategy_filters_and_result_count(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+        # Change result count slider from 6 to 12
+        results_slider = [s for s in at.sidebar.slider if s.label == "Results shown"][0]
+        results_slider.set_value(12).run()
+        self.assertFalse(at.exception)
+        grids = self._get_talk_grids(at)
+        self.assertEqual(grids[0].count('<article class="talk-card"'), 12)
+
+        # Switch strategy to Topic & Script Match and Audience Favorites
+        at.sidebar.radio[0].set_value("Topic & Script Match").run()
+        self.assertFalse(at.exception)
+        at.sidebar.radio[0].set_value("Audience Favorites").run()
+        self.assertFalse(at.exception)
+
+        # Apply Mood & Duration filters
+        mood_box = [sb for sb in at.sidebar.selectbox if sb.label == "Audience mood"][0]
+        mood_box.select("Funny").run()
+        self.assertFalse(at.exception)
+        dur_box = [sb for sb in at.sidebar.selectbox if sb.label == "Talk duration"][0]
+        dur_box.select("Quick (< 10 min)").run()
+        self.assertFalse(at.exception)
+
+    def test_09_topic_collections_presets(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+        at.button(key="preset_0").click().run()
+        self.assertFalse(at.exception)
+        self.assertIn("technology", at.session_state["topic_selection"])
+
+    def test_10_cached_rerun_latency_under_threshold(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+        t0 = time.perf_counter()
+        at.button(key="quick_1").click().run()
+        elapsed = time.perf_counter() - t0
+        self.assertFalse(at.exception)
+        self.assertLess(elapsed, 3.0, f"Expected cached rerun < 3.0s, took {elapsed:.3f}s")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

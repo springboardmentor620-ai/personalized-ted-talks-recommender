@@ -759,6 +759,7 @@ def load_recommender_system():
 
     df["top_vibes"] = top_vibes_list
     df["primary_vibe"] = primary_vibe_list
+    df["pop_score"] = np.log1p(df["views"].astype(float)) / 20.0
 
     # Load sparse matrices, vectorizer, and compute pairwise similarities
     with open(os.path.join(model_dir, "tfidf_vectorizer.pkl"), "rb") as vf:
@@ -773,15 +774,16 @@ def load_recommender_system():
     item_factors = svd.components_.T
     sim_collab = cosine_similarity(item_factors, item_factors)
 
-    title_to_idx = {str(title).lower().strip(): idx for idx, title in enumerate(df["title"])}
+    records = df.to_dict("records")
+    title_to_idx = {str(rec["title"]).lower().strip(): idx for idx, rec in enumerate(records)}
     popular_tags = sorted({tag for tag_set in tags_list for tag in tag_set})
     all_vibes = sorted(list(positive_vibes))
 
-    return df, tfidf_vectorizer, tfidf_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes
+    return df, records, tfidf_vectorizer, tfidf_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes
 
 
 with st.spinner("Loading recommendation engine..."):
-    df, tfidf_vectorizer, tfidf_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes = load_recommender_system()
+    df, records, tfidf_vectorizer, tfidf_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes = load_recommender_system()
 
 
 # ==============================================================================
@@ -874,13 +876,13 @@ def merge_search_and_recommendations(
     for m_title in search_matches:
         if m_title in seen:
             continue
-        match_rows = df[df["title"] == m_title]
-        if match_rows.empty:
+        m_idx = title_to_idx.get(str(m_title).lower().strip())
+        if m_idx is None:
             continue
-        row = match_rows.iloc[0]
-        if not passes_filters(row, duration_filter, vibe_filter):
+        rec = records[m_idx]
+        if not passes_filters(rec, duration_filter, vibe_filter):
             continue
-        row_dict = row.to_dict()
+        row_dict = dict(rec)
         row_dict["match_score"] = 95.0 - min(len(merged) * 1.5, 15.0)
         row_dict["shared_tags"] = []
         row_dict["reason_html"] = "Direct <strong>search match</strong> for your query"
@@ -943,7 +945,7 @@ def get_hybrid_recommendations(
         q = matches[0]
 
     idx = title_to_idx[q]
-    query_talk = df.iloc[idx]
+    query_talk = records[idx]
     query_tags = query_talk["parsed_tags"]
 
     s_c = sim_content[idx].copy()
@@ -971,12 +973,12 @@ def get_hybrid_recommendations(
     for candidate_idx in ranked_indices:
         if candidate_idx == idx:
             continue
-        row = df.iloc[candidate_idx]
-        if not passes_filters(row, duration_filter, vibe_filter):
+        rec = records[candidate_idx]
+        if not passes_filters(rec, duration_filter, vibe_filter):
             continue
 
-        shared_tags = sorted(list(query_tags.intersection(row["parsed_tags"])))
-        row_dict = row.to_dict()
+        shared_tags = sorted(list(query_tags.intersection(rec["parsed_tags"])))
+        row_dict = dict(rec)
         row_dict["match_score"] = float(np.clip(final_scores[candidate_idx], 0.0, 1.0)) * 100.0
         row_dict["shared_tags"] = shared_tags
         if shared_tags:
@@ -1005,20 +1007,21 @@ def get_recommendations_by_tags(
     target_set = set(selected_tags)
     scored = []
 
-    for idx, row in df.iterrows():
-        if not passes_filters(row, duration_filter, vibe_filter):
+    for idx, rec in enumerate(records):
+        if not passes_filters(rec, duration_filter, vibe_filter):
             continue
-        overlap = len(target_set.intersection(row["parsed_tags"]))
+        rec_tags = rec["parsed_tags"]
+        overlap = len(target_set.intersection(rec_tags))
         if overlap == 0:
             continue
-        jaccard = overlap / float(len(target_set.union(row["parsed_tags"])))
-        score = jaccard * 0.72 + (np.log1p(row["views"]) / 20.0) * 0.28
+        jaccard = overlap / float(len(target_set.union(rec_tags)))
+        score = jaccard * 0.72 + rec["pop_score"] * 0.28
         scored.append((idx, score, overlap))
 
     scored.sort(key=lambda x: x[1], reverse=True)
     results = []
     for idx, score, overlap in scored[:top_n]:
-        row_dict = df.iloc[idx].to_dict()
+        row_dict = dict(records[idx])
         shared = sorted(list(target_set.intersection(row_dict["parsed_tags"])))
         row_dict["match_score"] = min(99.0, score * 115.0)
         row_dict["shared_tags"] = shared
