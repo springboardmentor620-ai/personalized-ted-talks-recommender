@@ -49,10 +49,20 @@ header[data-testid="stHeader"] {
 }
 
 .brand {
-    font-size: 36px;
+    display: inline-block;
+    max-width: 100%;
+    white-space: nowrap;
+    font-size: clamp(27px, 3vw, 36px);
     font-weight: 900;
-    letter-spacing: -2px;
+    line-height: 1.5;
+    letter-spacing: -1.5px;
     color: #EB0028;
+    padding: 8px 0 12px;
+    overflow: visible;
+}
+
+div[data-testid="stMarkdownContainer"]:has(.brand) {
+    overflow: visible;
 }
 
 .brand span {
@@ -60,10 +70,18 @@ header[data-testid="stHeader"] {
 }
 
 .top-caption {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     color: #999999;
-    font-size: 11px;
-    letter-spacing: 2px;
+    font-size: clamp(9px, 0.8vw, 11px);
+    letter-spacing: 1.4px;
+    line-height: 1.5;
     font-weight: 600;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: right;
 }
 
 .hero-box {
@@ -227,6 +245,15 @@ def load_models():
         "models/transcript_tfidf_vectorizer.pkl"
     )
 
+    # Existing tag TF-IDF assets for interest-based recommendations.
+    tag_matrix = load_npz(
+        "data/processed/tag_tfidf_matrix.npz"
+    )
+
+    tag_vectorizer = joblib.load(
+        "models/tag_tfidf_vectorizer.pkl"
+    )
+
     user_factors = np.load(
         "models/user_factors.npy"
     )
@@ -244,6 +271,8 @@ def load_models():
         train_matrix,
         transcript_matrix,
         transcript_vectorizer,
+        tag_matrix,
+        tag_vectorizer,
         user_factors,
         item_factors,
         user_mapping
@@ -258,6 +287,8 @@ try:
         train_matrix,
         transcript_matrix,
         transcript_vectorizer,
+        tag_matrix,
+        tag_vectorizer,
         user_factors,
         item_factors,
         user_mapping
@@ -279,6 +310,7 @@ if not (
     == similarity.shape[0]
     == similarity.shape[1]
     == transcript_matrix.shape[0]
+    == tag_matrix.shape[0]
     == item_factors.shape[0]
     == train_matrix.shape[1]
 ):
@@ -290,6 +322,10 @@ if not (
 
 if train_matrix.shape[0] != user_factors.shape[0]:
     st.error("User model dimensions do not match.")
+    st.stop()
+
+if tag_matrix.shape[1] != len(tag_vectorizer.get_feature_names_out()):
+    st.error("Tag TF-IDF matrix and vectorizer feature dimensions do not match.")
     st.stop()
 
 
@@ -313,7 +349,32 @@ def get_talk(index):
     return talks.iloc[int(index)]
 
 
-def show_talk_card(talk, rank=None, score=None):
+def get_tag_recommendations(selected_interests, number_to_return):
+    """Rank talks using the saved tag vectorizer and tag TF-IDF matrix."""
+    if not selected_interests:
+        return []
+
+    # Transform each selected interest separately so unrelated selections
+    # do not accidentally create additional bigrams between one another.
+    interest_vectors = tag_vectorizer.transform(selected_interests)
+    query_vector = interest_vectors.mean(axis=0)
+    query_vector = np.asarray(query_vector)
+
+    query_norm = np.linalg.norm(query_vector)
+    if query_norm == 0:
+        return []
+
+    query_vector = query_vector / query_norm
+    scores = np.asarray(tag_matrix @ query_vector.T).ravel()
+
+    # Stable descending order; remove zero-score talks because they have no
+    # overlap with the selected interests.
+    ranked = np.argsort(-scores, kind="stable")
+    ranked = [int(i) for i in ranked if scores[i] > 0][:number_to_return]
+    return [(i, float(scores[i])) for i in ranked]
+
+
+def show_talk_card(talk, rank=None, score=None, explanation=None):
 
     title = talk.get("title", "Untitled TED Talk")
     speaker = talk.get("speaker", "Unknown speaker")
@@ -344,6 +405,9 @@ def show_talk_card(talk, rank=None, score=None):
                 f"Recommendation score: {score:.4f}"
             )
 
+        if explanation:
+            st.info(explanation)
+
         if isinstance(url, str) and url.startswith("http"):
             st.link_button(
                 "▶ Watch TED Talk",
@@ -355,7 +419,7 @@ def show_talk_card(talk, rank=None, score=None):
 # 6. HEADER
 # =========================================================
 
-left, right = st.columns([2, 3])
+left, right = st.columns([1, 1.35], gap="large")
 
 with left:
     st.markdown(
@@ -382,6 +446,14 @@ if "page" not in st.session_state:
 
 if "search_query" not in st.session_state:
     st.session_state.search_query = ""
+
+# Keep the Explore page's editable input separate from the last submitted query.
+# This prevents a previous Home/Explore search from being reused accidentally.
+if "explore_search_input" not in st.session_state:
+    st.session_state.explore_search_input = st.session_state.search_query
+
+if "explore_submitted_query" not in st.session_state:
+    st.session_state.explore_submitted_query = st.session_state.search_query
 
 if "recommendations" not in st.session_state:
     st.session_state.recommendations = None
@@ -451,6 +523,7 @@ if page == "Home":
 
         query = st.text_input(
             "Search TED Talks",
+            key="home_search_input",
             placeholder=(
                 "Try artificial intelligence, motivation, "
                 "science, technology..."
@@ -466,7 +539,10 @@ if page == "Home":
 
         if query.strip():
 
-            st.session_state.search_query = query.strip()
+            clean_query = query.strip()
+            st.session_state.search_query = clean_query
+            st.session_state.explore_search_input = clean_query
+            st.session_state.explore_submitted_query = clean_query
             st.session_state.page = "Explore Talks"
             st.rerun()
 
@@ -497,6 +573,8 @@ if page == "Home":
             ):
 
                 st.session_state.search_query = topic
+                st.session_state.explore_search_input = topic
+                st.session_state.explore_submitted_query = topic
                 st.session_state.page = "Explore Talks"
                 st.rerun()
 
@@ -519,7 +597,7 @@ if page == "Home":
 
     c1.metric("TED Talks", f"{len(talks):,}")
     c2.metric("User Profiles", f"{len(user_mapping):,}")
-    c3.metric("Recommendation Methods", "3")
+    c3.metric("Recommendation Methods", "4")
 
 
 # =========================================================
@@ -535,11 +613,11 @@ elif page == "Explore Talks":
         "tags, description or transcript."
     )
 
-    with st.form("explore_search_form"):
+    with st.form("explore_search_form", clear_on_submit=False):
 
         search_query = st.text_input(
             "Search TED Talks",
-            value=st.session_state.search_query,
+            key="explore_search_input",
             placeholder=(
                 "Search AI, leadership, climate, motivation..."
             )
@@ -550,10 +628,14 @@ elif page == "Explore Talks":
             use_container_width=True
         )
 
+    # Only update displayed results when the user presses Search.
+    # The input and submitted query are deliberately separate state values.
     if submitted:
-        st.session_state.search_query = search_query.strip()
+        clean_query = search_query.strip()
+        st.session_state.explore_submitted_query = clean_query
+        st.session_state.search_query = clean_query
 
-    query = st.session_state.search_query.strip()
+    query = st.session_state.explore_submitted_query.strip()
 
     if query:
 
@@ -637,17 +719,20 @@ elif page == "Recommendations":
     st.markdown("## Personalized TED Talk Recommendations")
 
     st.write(
-        "Discover relevant TED Talks using our trained "
-        "machine learning recommendation models."
+        "Discover relevant TED Talks using content, selected interests, "
+        "historical user preferences or a combination of methods."
     )
+
+    methods = [
+        "Content-Based Filtering",
+        "Interest-Based Recommendations",
+        "Collaborative Filtering",
+        "Hybrid Recommendation"
+    ]
 
     method = st.selectbox(
         "Choose recommendation method",
-        [
-            "Content-Based Filtering",
-            "Collaborative Filtering",
-            "Hybrid Recommendation"
-        ]
+        methods
     )
 
     top_n = st.slider(
@@ -663,133 +748,168 @@ elif page == "Recommendations":
 
         selected_title = st.selectbox(
             "Select a TED Talk",
-            talks["title"].tolist()
+            talks["title"].fillna("Untitled TED Talk").tolist()
         )
 
-        if st.button(
-            "Discover Similar Talks",
-            use_container_width=True
-        ):
+        if st.button("Discover Similar Talks", use_container_width=True):
+            selected_matches = talks.index[
+                talks["title"].fillna("Untitled TED Talk") == selected_title
+            ].tolist()
 
-            selected_index = talks.index[
-                talks["title"] == selected_title
-            ][0]
+            if not selected_matches:
+                st.error("The selected TED Talk could not be found.")
+            else:
+                selected_index = int(selected_matches[0])
+                scores = similarity.getrow(selected_index).toarray().ravel()
+                scores[selected_index] = -np.inf
+                indices = np.argsort(-scores, kind="stable")
+                indices = [int(i) for i in indices if np.isfinite(scores[i])][:top_n]
 
-            scores = similarity.getrow(
-                selected_index
-            ).toarray().ravel()
+                st.session_state.recommendations = [
+                    (i, float(scores[i])) for i in indices
+                ]
+                st.session_state.result_method = method
+                st.session_state.result_explanation = (
+                    f"Recommended because this talk is similar to your selected favourite: {selected_title}."
+                )
 
-            indices = np.argsort(scores)[::-1]
+    elif method == "Interest-Based Recommendations":
 
-            indices = [
-                i for i in indices
-                if i != selected_index
-            ][:top_n]
+        st.markdown("### Choose topics that interest you")
+        st.caption(
+            "Choose one or more available terms from the saved TED tag vocabulary. "
+            "Recommendations are ranked using TF-IDF cosine similarity."
+        )
 
-            st.session_state.recommendations = [
-                (int(i), float(scores[i]))
-                for i in indices
-            ]
+        # Use the actual saved vocabulary. Single-word vocabulary entries make
+        # a manageable topic selector; the saved vectorizer still applies its
+        # trained unigram/bigram analysis to each selected interest.
+        vocabulary_terms = [
+            term for term in tag_vectorizer.get_feature_names_out().tolist()
+            if " " not in term
+        ]
+        vocabulary_terms = sorted(set(vocabulary_terms))
 
-            st.session_state.result_method = method
+        selected_interests = st.multiselect(
+            "Select your interests",
+            options=vocabulary_terms,
+            placeholder="For example: technology, science, creativity..."
+        )
+
+        if st.button("Find Talks Based on My Interests", use_container_width=True):
+            if not selected_interests:
+                st.warning("Please select at least one interest.")
+                st.session_state.recommendations = None
+            else:
+                results = get_tag_recommendations(selected_interests, top_n)
+                if not results:
+                    st.warning(
+                        "No talks matched those interests. Try selecting different topics."
+                    )
+                    st.session_state.recommendations = None
+                else:
+                    st.session_state.recommendations = results
+                    st.session_state.result_method = method
+                    readable_interests = ", ".join(selected_interests)
+                    st.session_state.result_explanation = (
+                        "Recommended because the talk's TED tags match your selected interests: "
+                        f"{readable_interests}."
+                    )
 
     elif method == "Collaborative Filtering":
 
-        st.markdown("### Discover based on user preferences")
+        st.markdown("### Discover based on historical user preferences")
+        st.caption(
+            "These are anonymized historical profiles from the dataset, not personal or authenticated accounts."
+        )
 
         eligible_users = [
             i for i in range(train_matrix.shape[0])
             if train_matrix[i].nnz > 0
         ]
 
-        selected_user = st.selectbox(
-            "Select a sample user profile",
-            eligible_users,
-            format_func=lambda i: f"User Profile {i + 1}"
-        )
-
-        if st.button(
-            "Generate Recommendations",
-            use_container_width=True
-        ):
-
-            scores = (
-                user_factors[selected_user]
-                @ item_factors.T
+        if not eligible_users:
+            st.warning("No historical user profiles with interactions are available.")
+        else:
+            selected_user = st.selectbox(
+                "Select a sample historical user profile",
+                eligible_users,
+                format_func=lambda i: f"Historical User Profile {i + 1}"
             )
 
-            liked = train_matrix[
-                selected_user
-            ].toarray().ravel()
+            if st.button("Generate Recommendations", use_container_width=True):
+                scores = (user_factors[selected_user] @ item_factors.T).ravel()
+                liked = train_matrix[selected_user].toarray().ravel()
+                scores = scores.copy()
+                scores[liked > 0] = -np.inf
+                indices = np.argsort(-scores, kind="stable")
+                indices = [int(i) for i in indices if np.isfinite(scores[i])][:top_n]
 
-            scores = scores.copy()
-            scores[liked > 0] = -np.inf
-
-            indices = np.argsort(scores)[::-1][:top_n]
-
-            st.session_state.recommendations = [
-                (int(i), float(scores[i]))
-                for i in indices
-            ]
-
-            st.session_state.result_method = method
+                st.session_state.recommendations = [
+                    (i, float(scores[i])) for i in indices
+                ]
+                st.session_state.result_method = method
+                st.session_state.result_explanation = (
+                    "Recommended based on historical preference patterns from the selected anonymized user profile."
+                )
 
     else:
 
-        st.markdown("### Combine both recommendation approaches")
+        st.markdown("### Combine content and historical preference signals")
+        st.caption(
+            "Select an anonymized historical profile. Previously liked talks are excluded."
+        )
 
         eligible_users = [
             i for i in range(train_matrix.shape[0])
             if train_matrix[i].nnz > 0
         ]
 
-        selected_user = st.selectbox(
-            "Select a sample user profile",
-            eligible_users,
-            format_func=lambda i: f"User Profile {i + 1}"
-        )
-
-        alpha = st.slider(
-            "Content-based weight",
-            min_value=0.0,
-            max_value=1.0,
-            value=0.5,
-            step=0.05
-        )
-
-        if st.button(
-            "Generate Hybrid Recommendations",
-            use_container_width=True
-        ):
-
-            liked_indices = train_matrix[
-                selected_user
-            ].indices
-
-            content_scores = np.asarray(
-                similarity[liked_indices].mean(axis=0)
-            ).ravel()
-
-            collab_scores = (
-                user_factors[selected_user]
-                @ item_factors.T
+        if not eligible_users:
+            st.warning("No historical user profiles with interactions are available.")
+        else:
+            selected_user = st.selectbox(
+                "Select a sample historical user profile",
+                eligible_users,
+                format_func=lambda i: f"Historical User Profile {i + 1}"
             )
 
-            hybrid_scores = (
-                alpha * normalize_scores(content_scores)
-                + (1 - alpha) * normalize_scores(collab_scores)
+            alpha = st.slider(
+                "Content-based weight",
+                min_value=0.0,
+                max_value=1.0,
+                value=0.5,
+                step=0.05
             )
 
-            hybrid_scores[liked_indices] = -np.inf
+            if st.button("Generate Hybrid Recommendations", use_container_width=True):
+                liked_indices = train_matrix[selected_user].indices
+                if len(liked_indices) == 0:
+                    st.warning("This profile has no liked talks available for hybrid recommendations.")
+                    st.session_state.recommendations = None
+                else:
+                    content_scores = np.asarray(
+                        similarity[liked_indices].mean(axis=0)
+                    ).ravel()
+                    collab_scores = (
+                        user_factors[selected_user] @ item_factors.T
+                    ).ravel()
 
-            indices = np.argsort(hybrid_scores)[::-1][:top_n]
+                    hybrid_scores = (
+                        alpha * normalize_scores(content_scores)
+                        + (1 - alpha) * normalize_scores(collab_scores)
+                    )
+                    hybrid_scores[liked_indices] = -np.inf
+                    indices = np.argsort(-hybrid_scores, kind="stable")
+                    indices = [int(i) for i in indices if np.isfinite(hybrid_scores[i])][:top_n]
 
-            st.session_state.recommendations = [
-                (int(i), float(hybrid_scores[i]))
-                for i in indices
-            ]
-
-            st.session_state.result_method = method
+                    st.session_state.recommendations = [
+                        (i, float(hybrid_scores[i])) for i in indices
+                    ]
+                    st.session_state.result_method = method
+                    st.session_state.result_explanation = (
+                        "Recommended by combining content similarity and collaborative preference signals."
+                    )
 
     if (
         st.session_state.recommendations is not None
@@ -799,16 +919,22 @@ elif page == "Recommendations":
         st.markdown("---")
         st.markdown("### Your Recommended TED Talks")
 
-        for rank, (index, score) in enumerate(
-            st.session_state.recommendations,
-            start=1
-        ):
+        explanation = st.session_state.get("result_explanation")
+        if explanation:
+            st.caption(explanation)
 
-            show_talk_card(
-                get_talk(index),
-                rank=rank,
-                score=score
-            )
+        results = st.session_state.recommendations
+        if not results:
+            st.info("No recommendations are available for this selection.")
+        else:
+            for rank, (index, score) in enumerate(results, start=1):
+                if 0 <= index < len(talks):
+                    show_talk_card(
+                        get_talk(index),
+                        rank=rank,
+                        score=score,
+                        explanation=explanation
+                    )
 
 
 # =========================================================
@@ -841,9 +967,14 @@ elif page == "About":
     Uses TF-IDF representations and cosine similarity
     to discover talks with related content.
 
+    **Interest-Based Recommendations**
+
+    Uses the saved tag TF-IDF vectorizer and cosine similarity
+    to recommend talks matching selected topics.
+
     **Collaborative Filtering**
 
-    Uses user-item interactions and matrix factorization
+    Uses anonymized historical user-item interactions and matrix factorization
     to predict user preferences.
 
     **Hybrid Recommendation**
