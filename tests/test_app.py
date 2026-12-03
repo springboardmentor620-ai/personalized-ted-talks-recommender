@@ -87,7 +87,7 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
         self.assertGreaterEqual(len(grids), 2, "Expected Discover & Topic Collection grids")
         # Default discover grid renders 6 recommendation cards
         self.assertEqual(grids[0].count('<article class="talk-card"'), 6)
-        self.assertEqual(grids[0].count("Watch on TED.com"), 6)
+        self.assertEqual(grids[0].count('class="card-watch-link"'), 6)
 
     def test_02_html_escaping_and_zero_markdown_codeblock_leak(self):
         for md in self.at.markdown:
