@@ -1075,12 +1075,81 @@ def render_talk_cards_grid(recs: list, score_label: str = "Match", empty_msg: st
 
 
 # ==============================================================================
-# 6. SESSION STATE & WIDGET CALLBACKS
+# 6. CURATED CATEGORIES, WATCHLIST FOLDERS & SESSION CALLBACKS
 # ==============================================================================
+CURATED_CATEGORIES = {
+    "Technology & Future": ["technology", "computers", "future", "innovation"],
+    "Science & Brain": ["science", "brain", "biology", "psychology"],
+    "Design & Creativity": ["design", "creativity", "art", "invention"],
+    "Business & Leadership": ["business", "economics", "collaboration", "communication"],
+    "Health & Medicine": ["health", "medicine", "health care", "life"],
+    "Education & Society": ["education", "children", "society", "community"],
+    "Climate & Global Issues": ["global issues", "environment", "nature", "cities"],
+    "Culture & Storytelling": ["culture", "storytelling", "music", "history"],
+}
+
+DEFAULT_FOLDERS = ["Watch Later", "Favorites", "Career & Learning"]
+
+
+def get_watchlist_recommendations(folders_dict: dict, top_n: int = 6, duration_filter: str = "All Durations", vibe_filter: str = "All Moods") -> list:
+    """Blends hybrid similarity scores across all talks saved in user watchlist folders."""
+    saved_titles = [t for lst in folders_dict.values() for t in lst]
+    seed_indices = [title_to_idx[t.lower().strip()] for t in saved_titles if t.lower().strip() in title_to_idx]
+    if not seed_indices:
+        return []
+
+    seen_set = set(seed_indices)
+    agg_scores = np.zeros(len(records), dtype=float)
+    for idx in seed_indices:
+        agg_scores += 0.70 * sim_content[idx] + 0.30 * sim_collab[idx]
+    agg_scores /= float(len(seed_indices))
+
+    ranked = np.argsort(agg_scores)[::-1]
+    results = []
+    for c_idx in ranked:
+        if c_idx in seen_set:
+            continue
+        rec = records[c_idx]
+        if not passes_filters(rec, duration_filter, vibe_filter):
+            continue
+        item = dict(rec)
+        item["match_score"] = float(np.clip(agg_scores[c_idx] * 1.4, 0.0, 0.99)) * 100.0
+        item["reason_text"] = "Inspired by your Watchlist Folders"
+        results.append(item)
+        if len(results) >= top_n:
+            break
+    return results
+
+
+def get_trending_picks(top_n: int = 6, duration_filter: str = "All Durations", vibe_filter: str = "All Moods", exclude_titles: set = None) -> list:
+    """Returns top-viewed talks matching active duration and mood filters."""
+    excl = exclude_titles or set()
+    filtered = [
+        rec for rec in records
+        if rec["title"] not in excl and passes_filters(rec, duration_filter, vibe_filter)
+    ]
+    filtered.sort(key=lambda r: r.get("views", 0), reverse=True)
+    results = []
+    for rec in filtered[:top_n]:
+        item = dict(rec)
+        item["match_score"] = min(98.0, float(rec.get("pop_score", 0.85)) * 105.0)
+        item["reason_text"] = f"Popular in {rec.get('primary_vibe', 'TED')}"
+        results.append(item)
+    return results
+
+
 if "selected_talk" not in st.session_state:
     st.session_state.selected_talk = "Do schools kill creativity?"
-if "watchlist" not in st.session_state:
-    st.session_state.watchlist = []
+if "watchlist_folders" not in st.session_state:
+    st.session_state.watchlist_folders = {name: [] for name in DEFAULT_FOLDERS}
+if "save_target_folder_select" not in st.session_state:
+    st.session_state.save_target_folder_select = "Watch Later"
+if "wl_folder_select" not in st.session_state:
+    st.session_state.wl_folder_select = "Watch Later"
+if "active_home_category" not in st.session_state:
+    st.session_state.active_home_category = "Technology & Future"
+if "topic_selection" not in st.session_state:
+    st.session_state.topic_selection = ["technology", "future"]
 
 
 def _select_talk_cb(talk_title: str):
@@ -1107,6 +1176,22 @@ def _pivot_talk_cb():
 def _set_topic_preset_cb(tags_list: list):
     """Applies a curated topic collection cleanly."""
     st.session_state.topic_selection = tags_list
+
+
+def _set_home_category_cb(cat_name: str):
+    """Switches the category preview shown at the bottom of Home."""
+    st.session_state.active_home_category = cat_name
+
+
+def _create_folder_cb():
+    """Creates a new Watchlist folder cleanly and selects it."""
+    raw = str(st.session_state.get("new_folder_input", "") or "").strip()
+    if raw:
+        if raw not in st.session_state.watchlist_folders:
+            st.session_state.watchlist_folders[raw] = []
+        st.session_state.wl_folder_select = raw
+        st.session_state.save_target_folder_select = raw
+        st.session_state.new_folder_input = ""
 
 
 # ==============================================================================
@@ -1192,20 +1277,21 @@ st.html(f"""
 
 
 # ==============================================================================
-# 9. NAVIGATION TABS
+# 9. NAVIGATION TABS (Home · Recommended · Categories · Watchlist Folders)
 # ==============================================================================
-watchlist_count = len(st.session_state.watchlist)
-tab_discover, tab_topics, tab_watchlist = st.tabs([
-    "Discover Talks",
-    "Topic Collections",
-    f"Saved Watchlist ({watchlist_count})"
+total_saved_count = len({t for lst in st.session_state.watchlist_folders.values() for t in lst})
+tab_home, tab_recommended, tab_categories, tab_watchlist = st.tabs([
+    "Home",
+    "Recommended",
+    "Categories",
+    f"Watchlist Folders ({total_saved_count})"
 ])
 
 
 # ------------------------------------------------------------------------------
-# TAB 1: DISCOVER TALKS
+# TAB 1: HOME (Search, Spotlight, Recommendations & Bottom Category Explorer)
 # ------------------------------------------------------------------------------
-with tab_discover:
+with tab_home:
     col_search, col_shuffle = st.columns([4.6, 1])
 
     with col_search:
@@ -1278,19 +1364,30 @@ with tab_discover:
         render_featured_hero(query_talk)
 
         current_title = str(query_talk["title"])
-        is_saved = current_title in st.session_state.watchlist
-        section_label = f"Matching & Similar Talks ({len(recs)})" if matched_talks else f"Recommended Next ({len(recs)})"
+        folder_names = list(st.session_state.watchlist_folders.keys())
+        if st.session_state.save_target_folder_select not in folder_names:
+            st.session_state.save_target_folder_select = folder_names[0]
 
-        col_head, col_save, col_pivot = st.columns([3.2, 1.3, 1.6])
+        section_label = f"Matching & Similar Talks ({len(recs)})" if matched_talks else f"Recommended Next ({len(recs)})"
+        col_head, col_folder, col_save, col_pivot = st.columns([2.4, 1.3, 1.1, 1.5])
         with col_head:
             st.html(f"<div class='section-heading'>{section_label}</div>")
+        with col_folder:
+            target_folder = st.selectbox(
+                "Save to folder",
+                options=folder_names,
+                label_visibility="collapsed",
+                key="save_target_folder_select"
+            )
         with col_save:
-            btn_label = "Saved to Watchlist" if is_saved else "+ Save Talk"
+            folder_items = st.session_state.watchlist_folders[target_folder]
+            is_saved = current_title in folder_items
+            btn_label = "Saved" if is_saved else "+ Save Talk"
             if st.button(btn_label, key="toggle_watchlist_btn", width="stretch"):
                 if is_saved:
-                    st.session_state.watchlist.remove(current_title)
+                    folder_items.remove(current_title)
                 else:
-                    st.session_state.watchlist.append(current_title)
+                    folder_items.append(current_title)
                 st.rerun()
         with col_pivot:
             if recs:
@@ -1316,31 +1413,81 @@ with tab_discover:
             with st.expander(f"Transcript Opening Excerpt ({word_count:,} words)"):
                 st.write(raw_transcript[:950] + ("..." if len(raw_transcript) > 950 else ""))
 
+    # Bottom Explore by Category Section on Home
+    st.html("<hr style='margin:1.75rem 0 1.25rem 0; border:none; border-top:1px solid #E5E7EB;'/>")
+    st.html("<div class='section-heading'>Browse by Category</div>")
+    cat_keys = list(CURATED_CATEGORIES.keys())
+    for row_start in range(0, len(cat_keys), 4):
+        cat_cols = st.columns(4)
+        for c_i in range(4):
+            cat_idx = row_start + c_i
+            if cat_idx < len(cat_keys):
+                cat_name = cat_keys[cat_idx]
+                with cat_cols[c_i]:
+                    st.button(cat_name, key=f"cat_home_{cat_idx}", width="stretch", on_click=_set_home_category_cb, args=(cat_name,))
+
+    active_cat = st.session_state.active_home_category
+    active_cat_tags = [t for t in CURATED_CATEGORIES.get(active_cat, []) if t in popular_tags]
+    cat_preview_recs = get_recommendations_by_tags(
+        active_cat_tags,
+        top_n=3,
+        duration_filter=duration_choice,
+        vibe_filter=vibe_choice,
+        sort_by=sort_choice
+    )
+    st.html(f"<div style='font-size:0.9rem; font-weight:600; color:#4B5563; margin:0.4rem 0 0.5rem 0;'>Top Picks in {html.escape(active_cat)}</div>")
+    render_talk_cards_grid(cat_preview_recs, score_label="Match")
+
 
 # ------------------------------------------------------------------------------
-# TAB 2: TOPIC COLLECTIONS
+# TAB 2: RECOMMENDED (Personalized Multi-Row Feed)
 # ------------------------------------------------------------------------------
-with tab_topics:
-    st.html("<div class='section-heading'>Explore Curated Collections &amp; Topics</div>")
+with tab_recommended:
+    st.html("<div class='section-heading'>Personalized Picks For You</div>")
 
-    curated_collections = {
-        "AI & Future Tech": ["technology", "AI", "robots", "future"],
-        "Mind & Psychology": ["psychology", "brain", "happiness", "mental health"],
-        "Design & Creativity": ["creativity", "design", "art", "innovation"],
-        "Leadership & Growth": ["leadership", "motivation", "success", "business"],
-    }
+    wl_recs = get_watchlist_recommendations(
+        st.session_state.watchlist_folders,
+        top_n=6,
+        duration_filter=duration_choice,
+        vibe_filter=vibe_choice
+    )
+    if wl_recs:
+        st.html("<div style='font-size:0.88rem; color:#4B5563; margin-bottom:0.4rem;'>Based on talks saved in your Watchlist Folders</div>")
+        render_talk_cards_grid(wl_recs, score_label="For You")
+    else:
+        st.info("Save talks into any Watchlist Folder on Home to unlock personalized watchlist recommendations. Showing trending picks below:")
+        fallback_trending = get_trending_picks(top_n=6, duration_filter=duration_choice, vibe_filter=vibe_choice)
+        render_talk_cards_grid(fallback_trending, score_label="Trending")
 
-    if "topic_selection" not in st.session_state:
-        st.session_state.topic_selection = ["creativity", "education"]
+    st.html("<div class='section-heading' style='margin-top:1.25rem;'>Quick Insights (Under 10 Minutes)</div>")
+    quick_recs = get_trending_picks(top_n=3, duration_filter="Quick (< 10 min)", vibe_filter=vibe_choice)
+    render_talk_cards_grid(quick_recs, score_label="Quick")
 
-    preset_cols = st.columns(len(curated_collections))
-    for i, (preset_name, preset_tags) in enumerate(curated_collections.items()):
-        valid_preset = [t for t in preset_tags if t in popular_tags]
-        with preset_cols[i]:
-            st.button(preset_name, key=f"preset_{i}", width="stretch", on_click=_set_topic_preset_cb, args=(valid_preset,))
+    st.html("<div class='section-heading' style='margin-top:1.25rem;'>All-Time Popular Talks</div>")
+    shown_titles = {r["title"] for r in (wl_recs + quick_recs)}
+    classic_recs = get_trending_picks(top_n=6, duration_filter=duration_choice, vibe_filter=vibe_choice, exclude_titles=shown_titles)
+    render_talk_cards_grid(classic_recs, score_label="Popular")
+
+
+# ------------------------------------------------------------------------------
+# TAB 3: CATEGORIES (Full 8-Domain Hub + 416 Custom Topics)
+# ------------------------------------------------------------------------------
+with tab_categories:
+    st.html("<div class='section-heading'>All TED Categories &amp; Custom Topics</div>")
+
+    cat_names = list(CURATED_CATEGORIES.keys())
+    for row_start in range(0, len(cat_names), 4):
+        preset_cols = st.columns(4)
+        for c_i in range(4):
+            idx = row_start + c_i
+            if idx < len(cat_names):
+                c_name = cat_names[idx]
+                valid_preset = [t for t in CURATED_CATEGORIES[c_name] if t in popular_tags]
+                with preset_cols[c_i]:
+                    st.button(c_name, key=f"preset_{idx}", width="stretch", on_click=_set_topic_preset_cb, args=(valid_preset,))
 
     selected_tags = st.multiselect(
-        "Customize topics",
+        "Filter by any of 416 topics",
         options=popular_tags,
         key="topic_selection",
         label_visibility="collapsed"
@@ -1360,39 +1507,88 @@ with tab_topics:
             empty_msg="No talks matched those topics under the active sidebar filters."
         )
     else:
-        st.info("Select a curated collection or pick topic tags above to discover talks.")
+        st.info("Select a category button or choose from all 416 topic tags above to browse talks.")
 
 
 # ------------------------------------------------------------------------------
-# TAB 3: SAVED WATCHLIST
+# TAB 4: WATCHLIST FOLDERS (Custom Folders, Remove/Delete & CSV Export)
 # ------------------------------------------------------------------------------
 with tab_watchlist:
-    col_wl_title, col_wl_export, col_wl_clear = st.columns([3.4, 1.1, 0.9])
-    with col_wl_title:
-        st.html("<div class='section-heading'>Your Personal Watchlist</div>")
+    st.html("<div class='section-heading'>Watchlist Folders</div>")
 
+    col_sel_folder, col_new_name, col_create_btn = st.columns([2.2, 2.0, 1.0])
+    folder_list = list(st.session_state.watchlist_folders.keys())
+    if st.session_state.wl_folder_select not in folder_list:
+        st.session_state.wl_folder_select = folder_list[0]
+
+    with col_sel_folder:
+        active_folder = st.selectbox(
+            "Active Folder",
+            options=folder_list,
+            label_visibility="collapsed",
+            key="wl_folder_select"
+        )
+
+    with col_new_name:
+        st.text_input(
+            "New folder name",
+            placeholder="Create new folder (e.g., Interview Prep)...",
+            label_visibility="collapsed",
+            key="new_folder_input"
+        )
+
+    with col_create_btn:
+        st.button("+ Create Folder", width="stretch", on_click=_create_folder_cb)
+
+    saved_titles = st.session_state.watchlist_folders[active_folder]
     saved_items = []
-    for saved_title in st.session_state.watchlist:
-        match_idx = title_to_idx.get(str(saved_title).lower().strip())
-        if match_idx is not None:
-            saved_items.append(dict(records[match_idx]))
+    for t in saved_titles:
+        m_idx = title_to_idx.get(str(t).lower().strip())
+        if m_idx is not None:
+            saved_items.append(dict(records[m_idx]))
 
-    with col_wl_export:
-        if saved_items:
+    total_mins = int(round(sum(float(item.get("duration_minutes", 0)) for item in saved_items)))
+    st.html(f"<div style='font-size:0.86rem; color:#4B5563; margin:0.25rem 0 0.75rem 0;'><b>{html.escape(active_folder)}</b> · {len(saved_items)} talk{'s' if len(saved_items) != 1 else ''} · {total_mins} min total watch time</div>")
+
+    if saved_items:
+        col_rm, col_exp, col_clr, col_del = st.columns([2.4, 1.1, 1.0, 1.1])
+        with col_rm:
+            rem_title = st.selectbox(
+                "Remove item",
+                options=["Remove a talk..."] + [item["title"] for item in saved_items],
+                index=0,
+                label_visibility="collapsed",
+                key="remove_from_folder_select"
+            )
+            if rem_title != "Remove a talk..." and rem_title in saved_titles:
+                saved_titles.remove(rem_title)
+                st.rerun()
+        with col_exp:
             export_df = pd.DataFrame(saved_items)[["title", "main_speaker", "duration_minutes", "views", "url"]]
+            safe_fname = active_folder.lower().replace(" ", "_")
             st.download_button(
                 "Export CSV",
                 data=export_df.to_csv(index=False).encode("utf-8"),
-                file_name="ted_watchlist.csv",
+                file_name=f"ted_folder_{safe_fname}.csv",
                 mime="text/csv",
                 width="stretch"
             )
-    with col_wl_clear:
-        if saved_items and st.button("Clear All", width="stretch"):
-            st.session_state.watchlist = []
-            st.rerun()
+        with col_clr:
+            if st.button("Clear Folder", width="stretch"):
+                st.session_state.watchlist_folders[active_folder] = []
+                st.rerun()
+        with col_del:
+            is_custom = active_folder not in DEFAULT_FOLDERS
+            if is_custom and st.button("Delete Folder", width="stretch"):
+                del st.session_state.watchlist_folders[active_folder]
+                st.session_state.wl_folder_select = DEFAULT_FOLDERS[0]
+                st.rerun()
 
-    if saved_items:
-        render_talk_cards_grid(saved_items, score_label="Saved")
+        render_talk_cards_grid(saved_items, score_label=active_folder)
     else:
-        st.info("Your watchlist is empty. Click '+ Save Talk' under any featured talk in 'Discover Talks' to save it here.")
+        st.info(f"The '{active_folder}' folder is empty. Select '{active_folder}' in the Home save dropdown and click '+ Save Talk' to add videos here.")
+        if active_folder not in DEFAULT_FOLDERS:
+            if st.button("Delete Empty Custom Folder", width="content"):
+                del st.session_state.watchlist_folders[active_folder]
+                st.session_state.wl_folder_select = DEFAULT_FOLDERS[0]
+                st.rerun()

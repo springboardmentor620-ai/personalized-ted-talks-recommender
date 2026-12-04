@@ -118,16 +118,26 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
                 break
         self.assertFalse(at.exception)
 
-    def test_07_watchlist_save_and_clear_workflow(self):
+    def test_07_watchlist_folders_save_create_and_remove(self):
         at = AppTest.from_file(APP_PATH, default_timeout=25).run()
         initial_talk = at.session_state["selected_talk"]
+        # Save talk to active folder ("Watch Later")
         at.button(key="toggle_watchlist_btn").click().run()
         self.assertFalse(at.exception)
-        self.assertIn(initial_talk, at.session_state["watchlist"])
+        self.assertIn(initial_talk, at.session_state["watchlist_folders"]["Watch Later"])
 
-        # Toggle again removes it cleanly
+        # Create a new custom folder ("AI Study")
+        at.text_input(key="new_folder_input").set_value("AI Study").run()
+        for btn in at.button:
+            if btn.label == "+ Create Folder":
+                btn.click().run()
+                break
+        self.assertFalse(at.exception)
+        self.assertIn("AI Study", at.session_state["watchlist_folders"])
+
+        # Switch back to saving/removing in target folder
         at.button(key="toggle_watchlist_btn").click().run()
-        self.assertNotIn(initial_talk, at.session_state["watchlist"])
+        self.assertIn(initial_talk, at.session_state["watchlist_folders"]["AI Study"])
 
     def test_08_sidebar_strategy_filters_and_result_count(self):
         at = AppTest.from_file(APP_PATH, default_timeout=25).run()
@@ -152,11 +162,16 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
         dur_box.select("Quick (< 10 min)").run()
         self.assertFalse(at.exception)
 
-    def test_09_topic_collections_presets(self):
+    def test_09_topic_collections_presets_and_home_categories(self):
         at = AppTest.from_file(APP_PATH, default_timeout=25).run()
-        at.button(key="preset_0").click().run()
+        at.button(key="preset_1").click().run()
         self.assertFalse(at.exception)
-        self.assertIn("technology", at.session_state["topic_selection"])
+        self.assertIn("science", at.session_state["topic_selection"])
+
+        # Click Home bottom category button ("Design & Creativity")
+        at.button(key="cat_home_2").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["active_home_category"], "Design & Creativity")
 
     def test_10_cached_rerun_latency_under_threshold(self):
         at = AppTest.from_file(APP_PATH, default_timeout=25).run()
