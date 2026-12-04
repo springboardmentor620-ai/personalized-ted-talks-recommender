@@ -16,6 +16,7 @@ import streamlit as st
 from scipy import sparse
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.decomposition import TruncatedSVD
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 # ==============================================================================
 # 1. PAGE CONFIGURATION (Minimal Clean Tab Identity - Zero Emojis)
@@ -616,28 +617,34 @@ inject_design_system()
 @st.cache_resource(show_spinner=False)
 def load_recommender_system():
     """Loads talk metadata, TED thumbnails, reaction vibes, TF-IDF and SVD matrices."""
-    data_path = "data/processed/ted_talks_cleaned.csv"
+    cloud_path = "data/processed/app_catalog.csv"
+    full_path = "data/processed/ted_talks_cleaned.csv"
+    data_path = cloud_path if os.path.exists(cloud_path) else full_path
     model_dir = "models"
 
     if not os.path.exists(data_path):
-        st.error(f"Dataset not found at {data_path}. Please verify project paths.")
+        st.error("Catalog dataset not found in data/processed/. Please verify deployment files.")
         st.stop()
 
     df = pd.read_csv(data_path)
     df["url"] = df["url"].astype(str).str.strip()
 
-    hero_map = {}
-    for raw_rel in df["related_talks"]:
-        try:
-            for r in ast.literal_eval(str(raw_rel)):
-                t_key = str(r.get("title", "")).strip().lower()
-                h_url = str(r.get("hero", "")).strip()
-                if t_key and h_url:
-                    hero_map[t_key] = h_url
-        except Exception:
-            pass
-
-    df["thumbnail_url"] = df["title"].apply(lambda t: hero_map.get(str(t).strip().lower(), ""))
+    if "thumbnail_url" not in df.columns and "related_talks" in df.columns:
+        hero_map = {}
+        for raw_rel in df["related_talks"]:
+            try:
+                for r in ast.literal_eval(str(raw_rel)):
+                    t_key = str(r.get("title", "")).strip().lower()
+                    h_url = str(r.get("hero", "")).strip()
+                    if t_key and h_url:
+                        hero_map[t_key] = h_url
+            except Exception:
+                pass
+        df["thumbnail_url"] = df["title"].apply(lambda t: hero_map.get(str(t).strip().lower(), ""))
+    elif "thumbnail_url" in df.columns:
+        df["thumbnail_url"] = df["thumbnail_url"].fillna("")
+    else:
+        df["thumbnail_url"] = ""
 
     tags_list = []
     for raw_t in df["tags"]:
@@ -669,8 +676,7 @@ def load_recommender_system():
     df["primary_vibe"] = primary_vibe_list
     df["pop_score"] = np.log1p(df["views"].astype(float)) / 20.0
 
-    with open(os.path.join(model_dir, "tfidf_vectorizer.pkl"), "rb") as vf:
-        tfidf_vectorizer = pickle.load(vf)
+    # Portable sparse matrix loading (.npz works across all Python/NumPy versions)
     tfidf_matrix = sparse.load_npz(os.path.join(model_dir, "tfidf_matrix.npz"))
     user_item_matrix = sparse.load_npz(os.path.join(model_dir, "user_item_matrix.npz"))
 
@@ -681,16 +687,42 @@ def load_recommender_system():
     item_factors = svd.components_.T
     sim_collab = cosine_similarity(item_factors, item_factors)
 
+    # Cross-version safe semantic query vectorizer (with graceful fallback if .pkl differs)
+    search_vectorizer = None
+    search_matrix = tfidf_matrix
+    vec_path = os.path.join(model_dir, "tfidf_vectorizer.pkl")
+    if os.path.exists(vec_path):
+        try:
+            with open(vec_path, "rb") as vf:
+                search_vectorizer = pickle.load(vf)
+        except Exception:
+            search_vectorizer = None
+
+    if search_vectorizer is None:
+        search_corpus = (
+            df["title"].fillna("") + " " +
+            df["main_speaker"].fillna("") + " " +
+            df["tags"].fillna("") + " " +
+            df["description"].fillna("")
+        )
+        search_vectorizer = TfidfVectorizer(
+            stop_words="english",
+            ngram_range=(1, 2),
+            max_features=5000,
+            sublinear_tf=True
+        )
+        search_matrix = search_vectorizer.fit_transform(search_corpus)
+
     records = df.to_dict("records")
     title_to_idx = {str(rec["title"]).lower().strip(): idx for idx, rec in enumerate(records)}
     popular_tags = sorted({tag for tag_set in tags_list for tag in tag_set})
     all_vibes = sorted(list(positive_vibes))
 
-    return df, records, tfidf_vectorizer, tfidf_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes
+    return df, records, search_vectorizer, search_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes
 
 
 with st.spinner("Loading talks catalog..."):
-    df, records, tfidf_vectorizer, tfidf_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes = load_recommender_system()
+    df, records, search_vectorizer, search_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes = load_recommender_system()
 
 
 # ==============================================================================
@@ -743,8 +775,8 @@ def find_matching_talks(query: str, limit: int = 24) -> list:
 
     if len(results) < limit:
         try:
-            q_vec = tfidf_vectorizer.transform([q])
-            sims = cosine_similarity(q_vec, tfidf_matrix).flatten()
+            q_vec = search_vectorizer.transform([q])
+            sims = cosine_similarity(q_vec, search_matrix).flatten()
             semantic_order = np.argsort(sims)[::-1]
             seen = set(results)
             for idx in semantic_order:
@@ -1278,7 +1310,7 @@ with tab_discover:
             empty_msg="No recommendations match the active sidebar filters. Try resetting Mood or Duration."
         )
 
-        raw_transcript = str(query_talk.get("transcript", "") or "").strip()
+        raw_transcript = str(query_talk.get("transcript_excerpt") or query_talk.get("transcript") or "").strip()
         if raw_transcript and raw_transcript.lower() != "nan":
             word_count = int(query_talk.get("transcript_word_count", len(raw_transcript.split())) or 0)
             with st.expander(f"Transcript Opening Excerpt ({word_count:,} words)"):

@@ -22,49 +22,35 @@ class TestDataAndArtifactsIntegrity(unittest.TestCase):
     def test_required_files_exist(self):
         required_paths = [
             "app.py",
-            "data/processed/ted_talks_cleaned.csv",
-            "models/tfidf_vectorizer.pkl",
+            "data/processed/app_catalog.csv",
             "models/tfidf_matrix.npz",
             "models/user_item_matrix.npz",
             ".streamlit/config.toml",
+            "requirements.txt",
         ]
         for path in required_paths:
             self.assertTrue(os.path.exists(path), f"Missing required deployment file: {path}")
 
     def test_dataset_schema_and_clean_urls(self):
-        df = pd.read_csv("data/processed/ted_talks_cleaned.csv")
+        df = pd.read_csv("data/processed/app_catalog.csv")
         self.assertEqual(len(df), 2550)
-        for col in ["title", "main_speaker", "description", "tags", "url", "views", "duration_minutes", "ratings", "related_talks", "transcript"]:
+        for col in ["title", "main_speaker", "description", "tags", "url", "views", "duration_minutes", "ratings", "thumbnail_url", "transcript_excerpt"]:
             self.assertIn(col, df.columns)
-        # Ensure URLs contain no embedded whitespace/newlines
-        sample_urls = df["url"].astype(str).str.strip()
-        self.assertTrue(all(u.startswith("https://www.ted.com/talks/") for u in sample_urls.head(50)))
+        sample_urls = df["url"].astype(str)
+        self.assertTrue(all(u.startswith("https://www.ted.com/talks/") and "\n" not in u for u in sample_urls.head(50)))
 
     def test_thumbnail_coverage_exceeds_90_percent(self):
-        df = pd.read_csv("data/processed/ted_talks_cleaned.csv")
-        hero_map = {}
-        for raw_rel in df["related_talks"]:
-            try:
-                for item in ast.literal_eval(str(raw_rel)):
-                    t = str(item.get("title", "")).strip().lower()
-                    h = str(item.get("hero", "")).strip()
-                    if t and h:
-                        hero_map[t] = h
-            except Exception:
-                pass
-        matched = sum(1 for t in df["title"] if str(t).strip().lower() in hero_map)
+        df = pd.read_csv("data/processed/app_catalog.csv")
+        matched = df["thumbnail_url"].fillna("").astype(str).str.startswith("https://").sum()
         coverage = matched / float(len(df))
         self.assertGreater(coverage, 0.90, f"Expected >90% thumbnail coverage, got {coverage:.2%}")
 
     def test_model_matrices_dimensions_match_catalog(self):
-        with open("models/tfidf_vectorizer.pkl", "rb") as f:
-            vec = pickle.load(f)
         tfidf = sparse.load_npz("models/tfidf_matrix.npz")
         user_item = sparse.load_npz("models/user_item_matrix.npz")
 
         self.assertEqual(tfidf.shape[0], 2550)
         self.assertEqual(user_item.shape[1], 2550)
-        self.assertGreater(len(vec.vocabulary_), 1000)
 
 
 class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
