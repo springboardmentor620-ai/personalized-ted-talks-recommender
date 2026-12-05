@@ -17,9 +17,9 @@ The TalkWise test environment consists of a modern, multi-tiered architecture or
 ```mermaid
 flowchart LR
     Browser["Browser / Client (Port 5173)"] -->|Vite Proxy| Express["Node.js Express API (Port 5000)"]
-    Express -->|X-Internal-Key| FastAPI["Python FastAPI ML (Port 8000)"]
-    Express -->|PostgREST / pg| Supabase["Supabase PostgreSQL 15 (AWS us-east-1)"]
-    FastAPI -->|Load Artifacts| Pickles["ML Models (.pkl, .npz, .parquet)"]
+    Express -->|X-Internal-Key| FastAPI["Python Starlette/FastAPI ML (Port 8000)"]
+    Express -->|PostgREST| Supabase["Supabase PostgreSQL 15 (AWS us-east-1)"]
+    FastAPI -->|Load Artifacts| Artifacts["ML Artifacts (.joblib, .npz, .csv)"]
 ```
 
 ---
@@ -29,7 +29,7 @@ flowchart LR
 - **Host OS:** Microsoft Windows 11 Home (64-bit)
 - **OS Build:** 10.0.26100 (Build 26100.3194)
 - **CPU Architecture:** AMD64 / x86_64
-- **Working Directory:** `D:\Desktop\personalized-ted-talks-recommender`
+- **Working Directory:** Repository root (`personalized-ted-talks-recommender`)
 - **Shell:** Windows PowerShell 5.1 / PowerShell 7+
 
 ---
@@ -38,7 +38,7 @@ flowchart LR
 
 ### A. Python Environment (ML Microservice)
 - **Runtime:** CPython 3.13.6 (64-bit)
-- **Virtual Environment:** `D:\Desktop\personalized-ted-talks-recommender\.venv`
+- **Virtual Environment:** `.venv/` (project-local)
 - **ASGI Server:** Uvicorn 0.32+
 - **Core Framework:** Starlette 0.41+ / FastAPI 0.115+
 - **Key Libraries:**
@@ -65,24 +65,25 @@ flowchart LR
 
 ### C. Frontend Web Client (React 19)
 - **Framework:** React 19.0.0
-- **Dev Server / Bundler:** Vite 6.0.5
+- **Dev Server / Bundler:** Vite 6.1+
 - **Compiler:** TypeScript 5.7+ (`tsc -b && vite build`)
-- **Styling:** Tailwind CSS 3.4+ with Lucide React 0.460+
+- **Styling:** Tailwind CSS 4.0+ (`@tailwindcss/vite`) with Lucide React 0.475+
 - **Production Bundle:** Minified 577.64 kB (164.2 kB gzip) with zero chunks exceeding 600 kB.
 
 ---
 
 ## 4. Database Layer (Supabase PostgreSQL)
 
-- **Engine:** PostgreSQL 15.6 (Managed by Supabase)
+- **Engine:** PostgreSQL 15 (Managed by Supabase)
 - **Hosting Region:** AWS us-east-1 (N. Virginia)
-- **Connection Method:** HTTPS PostgREST REST API v12 & direct connection pooling
+- **Connection Method:** HTTPS PostgREST REST API
 - **Seeded Catalog:** 2,550 TED Talks fully seeded
 - **Row Level Security (RLS):** Enabled and strictly enforced on all user-specific tables (`profiles`, `favorites`, `user_preferences`, `user_activity`)
 - **Indexes:**
-  - GIN Full-Text Index on `talks.tsv`
-  - GIN Trigram Index (`pg_trgm`) on `talks.title` and `talks.speakers`
-  - B-tree Indexes on `slug`, `views`, `published_date`, `created_at`
+  - GIN Full-Text Expression Index (`idx_talks_search`) on `to_tsvector('english', title || ' ' || speaker || ' ' || COALESCE(description, ''))`
+  - GIN Trigram Indexes (`pg_trgm`) on `talks.title` and `talks.speaker`
+  - GIN Array Index on `talks.tags`
+  - B-tree Indexes on `slug`, `views`, `published_at`, `created_at`
   - Composite Primary Key on `favorites(user_id, talk_id)`
 
 ---
@@ -106,22 +107,22 @@ All sensitive secrets are isolated strictly in `.env` files located within their
 ### `backend/.env` (Isolated)
 - `PORT=5000`
 - `NODE_ENV=development`
-- `SUPABASE_URL=https://lnrhliamfervhrbxzaxj.supabase.co`
+- `FRONTEND_URL=http://localhost:5173`
+- `SUPABASE_URL=https://your-project-id.supabase.co`
 - `SUPABASE_ANON_KEY=[REDACTED_CLIENT_KEY]`
 - `SUPABASE_SERVICE_ROLE_KEY=[REDACTED_SERVER_SECRET]`
 - `ML_SERVICE_URL=http://127.0.0.1:8000`
-- `ML_INTERNAL_API_KEY=[REDACTED_INTERNAL_SHARED_KEY]`
-- `CORS_ORIGIN=http://localhost:5173`
+- `ML_INTERNAL_KEY=[REDACTED_INTERNAL_SHARED_KEY]`
 
 ### `frontend/.env` (Isolated)
-- `VITE_API_URL=/api`
-- `VITE_SUPABASE_URL=https://lnrhliamfervhrbxzaxj.supabase.co`
+- `VITE_API_URL=http://localhost:5000/api`
+- `VITE_SUPABASE_URL=https://your-project-id.supabase.co`
 - `VITE_SUPABASE_ANON_KEY=[REDACTED_CLIENT_KEY]`
 
-### `ml/.env` (Isolated)
+### ML Microservice Runtime Environment
 - `ML_PORT=8000`
-- `INTERNAL_API_KEY=[REDACTED_INTERNAL_SHARED_KEY]`
-- `MODEL_ARTIFACTS_DIR=ml/models`
+- `ML_INTERNAL_KEY=[REDACTED_INTERNAL_SHARED_KEY]`
+- `PYTHONPATH=ml/src;.`
 
 ---
 
@@ -130,10 +131,11 @@ All sensitive secrets are isolated strictly in `.env` files located within their
 - **Catalog Seed Status:** 2,550 presentations loaded from `scripts/seed_talks.py`.
 - **User Accounts:** Local anonymous test sessions and transient automated auth tokens. Zero real user credentials or production customer PII utilized.
 - **ML Artifacts:**
-  - `tfidf_vectorizer.pkl` (Vocabulary: 10,000 terms across title, description, tags, transcript)
-  - `tfidf_matrix.npz` (Sparse matrix: 2,550 x 10,000)
-  - `item_item_matrix.npz` (Sparse cosine matrix: 2,550 x 2,550)
-  - `talk_metadata.parquet` (Cleaned catalog dataframe: 2,550 rows)
+  - `ml/artifacts/content/tfidf_vectorizer.joblib` (Vocabulary: 12,000 terms across weighted title, speaker, occupation, tags, description, transcript)
+  - `ml/artifacts/content/tfidf_matrix.npz` (Sparse matrix: 2,550 x 12,000)
+  - `ml/artifacts/content/content_neighbors.joblib` (Precomputed top-50 cosine neighbors)
+  - `ml/artifacts/collaborative/collaborative_model.joblib` (Top-50 Item-Item cosine CF model over 2,550 items)
+  - `data/processed/talks_clean.csv` & `data/processed/slug_mapping.json` (Cleaned catalog metadata and ID mapping: 2,550 rows)
 
 ---
 

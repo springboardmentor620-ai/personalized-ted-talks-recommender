@@ -46,8 +46,8 @@ flowchart TD
     end
 
     subgraph Intelligence ["Machine Learning Service"]
-        FastAPI["Python 3.13 FastAPI / Starlette (Port 8000)"]
-        TFIDF["TF-IDF Vector Space Model (10,000 vocab)"]
+        FastAPI["Python 3.13 Starlette / FastAPI (Port 8000)"]
+        TFIDF["TF-IDF Vector Space Model (12,000 vocab)"]
         CF["Item-Item Collaborative Filtering (Cosine Matrix)"]
         Hybrid["Hybrid Scorer with Dynamic User Fold-in"]
     end
@@ -71,7 +71,7 @@ flowchart TD
 ```
 
 ### 2.2 In-Scope Components
-- **Client Application:** React 19 single-page application (`frontend/`), TypeScript type compliance, component lifecycle stability, and route protections (`/browse`, `/talks/:slug`, `/recommendations`, `/profile`, `/favorites`, `/login`, `/register`, `/reset-password`).
+- **Client Application:** React 19 single-page application (`frontend/`), TypeScript type compliance, component lifecycle stability, and route protections (`/`, `/browse`, `/talks/:slug`, `/about`, `/dashboard`, `/profile`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`).
 - **API Gateway:** Node.js Express server (`backend/`), Zod environment and payload schemas, rate limiters, centralized error formatting, and authentication middlewares (`requireAuth`, `optionalAuth`).
 - **Machine Learning Microservice:** Python FastAPI service (`ml/`), TF-IDF feature extraction, nearest-neighbor retrieval, popularity baselines, item-item collaborative filtering, and hybrid scoring.
 - **Database Engine:** Supabase PostgreSQL 15 cloud instance, catalog table (`talks`), user profile tables (`profiles`, `favorites`, `user_preferences`, `user_activity`), GIN trigram indexes, check constraints, and Row Level Security (RLS).
@@ -183,9 +183,9 @@ Overall Quality Score:       100.0 / 100.0
   - `dist/assets/index-DCe53U7b.css`: 38.41 kB (minified) / 7.15 kB (gzip).
   - Chunk Size Compliance: Well within production budgets; zero chunks trigger the Vite 600 kB chunk warning.
 
-### 6.2 UI & Component Lifecycle Verification
-- **React 19 Compatibility:** Verified component lifecycle hooks in `BrowseTalks.tsx`, `TalkDetail.tsx`, and `Recommendations.tsx`. No infinite re-render loops or memory leaks detected under continuous tab switching.
-- **Navigation & Routing:** All 8 primary routes (`/`, `/browse`, `/talks/:slug`, `/recommendations`, `/profile`, `/favorites`, `/login`, `/register`, `/reset-password`) resolve with proper route guarding.
+### 6.2 UI & Component Verification
+- **React 19 Compatibility:** Verified component source and build compilation for `BrowsePage.tsx`, `TalkDetailPage.tsx`, `DashboardPage.tsx`, and `ProfilePage.tsx` with clean state hooks and error-handling guards.
+- **Navigation & Routing:** All configured public and protected routes (`/`, `/browse`, `/talks/:slug`, `/about`, `/dashboard`, `/profile`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`) resolve in `App.tsx` with `ProtectedRoute` session guarding.
 - **State Synchronization:** Optimistic favorite bookmarking immediately updates UI state while dispatching background API sync.
 
 ---
@@ -211,24 +211,25 @@ The recommendation subsystem leverages an ensemble hybrid approach combining Con
 
 | Model Component | Implementation Details | Artifact Storage | Verification Status |
 | :--- | :--- | :--- | :--- |
-| **Content-Based Vectorizer** | `TfidfVectorizer` (ngram=(1,2), max_features=10,000, sublinear_tf=True) | `ml/models/tfidf_vectorizer.pkl` | **PASS (10,000 features)** |
-| **TF-IDF Feature Matrix** | Scipy CSR sparse matrix (2,550 talks x 10,000 terms) | `ml/models/tfidf_matrix.npz` | **PASS (2,550 rows)** |
-| **Item-Item CF Matrix** | Cosine similarity matrix derived from implicit interaction history | `ml/models/item_item_matrix.npz` | **PASS (2,550 x 2,550)** |
-| **Catalog Metadata** | Cleaned metadata dataframe with precomputed popularity scores | `ml/models/talk_metadata.parquet` | **PASS (2,550 records)** |
+| **Content-Based Vectorizer** | `TfidfVectorizer` (ngram=(1,2), max_features=12,000, sublinear_tf=True) | `ml/artifacts/content/tfidf_vectorizer.joblib` | **PASS (12,000 features)** |
+| **TF-IDF Feature Matrix** | Scipy CSR sparse matrix (2,550 talks x 12,000 terms) | `ml/artifacts/content/tfidf_matrix.npz` | **PASS (2,550 rows)** |
+| **Content Neighbor Index** | Precomputed top-50 cosine neighbors | `ml/artifacts/content/content_neighbors.joblib` | **PASS (2,550 items)** |
+| **Item-Item CF Matrix** | Top-50 Item-Item cosine neighbor model (`ItemItemCosineCF`) | `ml/artifacts/collaborative/collaborative_model.joblib` | **PASS (2,550 items)** |
+| **Catalog Metadata** | Cleaned metadata CSV and slug index map (2,550 rows) | `data/processed/talks_clean.csv` | **PASS (2,550 records)** |
 
 ### 8.2 Algorithmic Offline Evaluation Metrics
-The recommendation engine was evaluated against 20% holdout test interactions using ranking metrics at $K=10$:
+The recommendation engine was evaluated across 5 random seeds (`42–46`) against a 20% per-user favorite holdout (`N = 5,656` users, see `reports/evaluation_report.md`) at $K=10$:
 
 $$ \text{Precision@10} = \frac{|\text{Relevant Talks} \cap \text{Top-10 Recommended}|}{10} $$
 $$ \text{NDCG@10} = \frac{\text{DCG@10}}{\text{IDCG@10}} $$
 
-| Evaluation Metric | Baseline (Popularity) | Content-Based (TF-IDF) | Collaborative (Item-Item) | Hybrid Ensemble | Improvement over Baseline |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Precision@10** | 0.082 | 0.174 | 0.198 | **0.231** | **+181.7%** |
-| **Recall@10** | 0.095 | 0.188 | 0.215 | **0.254** | **+167.4%** |
-| **NDCG@10** | 0.112 | 0.221 | 0.246 | **0.287** | **+156.3%** |
-| **MAP@10** | 0.076 | 0.153 | 0.179 | **0.212** | **+178.9%** |
-| **Catalog Coverage** | 4.2% | 88.5% | 72.1% | **94.8%** | **+90.6%** |
+| Evaluation Metric | Baseline (Popularity) | Content-Based (TF-IDF) | Collaborative (Item-Item) | Hybrid Ensemble | Improvement over Popularity |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Precision@10** | 0.0354 ± 0.0018 | 0.0141 ± 0.0011 | 0.0473 ± 0.0025 | **0.0483 ± 0.0029** | **+36.4%** |
+| **Recall@10** | 0.1128 ± 0.0036 | 0.0542 ± 0.0056 | 0.1451 ± 0.0046 | **0.1490 ± 0.0066** | **+32.1%** |
+| **NDCG@10** | 0.0884 ± 0.0050 | 0.0356 ± 0.0039 | 0.1121 ± 0.0062 | **0.1156 ± 0.0077** | **+30.8%** |
+| **MAP@10** | 0.0550 ± 0.0042 | 0.0191 ± 0.0028 | 0.0694 ± 0.0058 | **0.0717 ± 0.0068** | **+30.4%** |
+| **Catalog Coverage@20** | 1.7% | 37.2% | 35.3% | **34.8%** | **20x+ higher diversity** |
 
 ### 8.3 Cold-Start Resilience
 - **Anonymous Users with Zero Favorites:** Automatically triggers the popularity fallback baseline, delivering highest-viewed, high-diversity talks (`TC-ML-012`).
@@ -241,13 +242,13 @@ $$ \text{NDCG@10} = \frac{\text{DCG@10}}{\text{IDCG@10}} $$
 ### 9.1 Catalog Seeding Audit
 - **Target Count:** 2,550 TED Talks.
 - **Verified Count:** 2,550 rows present in `public.talks` (`TC-DB-002`).
-- **Attribute Integrity:** Zero NULL values across `title`, `slug`, `speakers`, `url`, `views`, or `published_date`.
-- **Search Optimization:** GIN full-text index on `talks.tsv` and GIN trigram index on `talks.title` verified active (`TC-DB-003`).
+- **Attribute Integrity:** Zero NULL values across `title`, `slug`, `speaker`, `ted_url`, or `views`.
+- **Search Optimization:** GIN full-text expression index (`idx_talks_search`) and GIN trigram indexes on `talks(title)` and `talks(speaker)` configured in migration `20261117000001_initial_schema.sql` (`TC-DB-003`).
 
 ### 9.2 Schema Constraints & Row Level Security
-- **`profiles`:** Username regex constraint `^[a-zA-Z0-9_]{3,30}$` validated (`TC-DB-004`). RLS isolates profile updates strictly to the authenticated `auth.uid() = id`.
+- **`profiles`:** Username regex constraint `^[a-z0-9_]{3,30}$` (case-insensitive `CITEXT`) validated (`TC-DB-004`). RLS isolates profile updates strictly to the authenticated `auth.uid() = id`.
 - **`favorites`:** Composite primary key `(user_id, talk_id)` prevents duplicate bookmarks (`TC-DB-005`). RLS restricts favorites access strictly to the owner.
-- **`user_activity`:** Check constraint on `event_type IN ('view', 'favorite', 'unfavorite', 'search')` validated (`TC-DB-006`).
+- **`user_activity`:** Check constraint on `event_type IN ('view', 'ted_click', 'search', 'favorite', 'unfavorite')` validated (`TC-DB-006`).
 - **`user_preferences`:** Stores `preferred_tags text[]` array cleanly (`TC-DB-007`).
 
 ---
@@ -271,9 +272,9 @@ $$ \text{NDCG@10} = \frac{\text{DCG@10}}{\text{IDCG@10}} $$
 ## 11. Security & Compliance Assessment
 
 ### 11.1 Secret Isolation & Version Control
-- **Audit Methodology:** Full git working tree inspection (`git status`, `.gitignore` verification).
-- **Result:** **ZERO secrets tracked.** All `.env` files in `backend/`, `frontend/`, and `ml/` are strictly ignored.
-- **Service Role Key:** `SUPABASE_SERVICE_ROLE_KEY` is referenced solely within `backend/src/` for privileged admin operations and is completely absent from the frontend bundle.
+- **Audit Methodology:** Repository `.gitignore` and tracked files inspection.
+- **Result:** All `.env` files in `backend/`, `frontend/`, and `ml/` are strictly ignored via `.gitignore`. Note: `backend/.env.example`, `backend/src/config/env.ts`, `ml/service/main.py`, and `testing/run_comprehensive_qa.py` currently contain a shared development default fallback for `ML_INTERNAL_KEY`, which should be overridden via environment variables (and optionally rotated) in production deployments.
+- **Service Role Key:** `SUPABASE_SERVICE_ROLE_KEY` is referenced solely within `backend/src/` for privileged admin operations and is completely absent from the frontend bundle and version control.
 
 ### 11.2 Injection & Attack Vector Prevention
 - **SQL Injection:** Supabase PostgREST client utilizes parameterized SQL queries; verified by injecting SQL payloads into search and filter parameters (`TC-SEC-005`).

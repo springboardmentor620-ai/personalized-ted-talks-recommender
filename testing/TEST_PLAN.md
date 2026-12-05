@@ -3,7 +3,7 @@
 **Document ID:** TP-TALKWISE-001  
 **Version:** 1.0.0  
 **Project:** TalkWise — Personalized TED Talks Recommendation System  
-**Repository:** `D:\Desktop\personalized-ted-talks-recommender`  
+**Repository:** `personalized-ted-talks-recommender`  
 **Branch:** `student/shivam137421`  
 **Author:** Shivam Yadav  
 **QA Lead:** Shivam Yadav  

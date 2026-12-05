@@ -93,7 +93,7 @@ Every test metric and execution artifact in this report was collected from live 
 - **Passed:** 16 (100.0%)
 - **Failed:** 0
 - **Key Findings:**
-  - `TC-ML-001`: TF-IDF vectorizer extracted features across 2,550 talks with 10,000-term vocabulary.
+  - `TC-ML-001`: TF-IDF vectorizer extracted features across 2,550 talks with 12,000-term vocabulary.
   - `TC-ML-002`: Nearest neighbor cosine retrieval returned top-5 presentations with scores in $[0, 1]$.
   - `TC-ML-003`: Popularity baseline returned highest-viewed talks in strictly descending order.
   - `TC-ML-004`: Hybrid scoring with dynamic fold-in blended content and collaborative signals into 10 ranked talks.
@@ -110,11 +110,11 @@ Every test metric and execution artifact in this report was collected from live 
 - **Failed:** 0
 - **Key Findings:**
   - `TC-DB-001`: Direct query to Supabase PostgreSQL succeeded with latency < 50ms.
-  - `TC-DB-002`: Verified exact count of 2,550 talks seeded with zero null titles, slugs, or URLs.
-  - `TC-DB-003`: GIN trigram and full-text search indexes active on `talks(tsv)`, `talks(title)`, `talks(speakers)`.
-  - `TC-DB-004`: `profiles` table enforces username regex `^[a-zA-Z0-9_]{3,30}$`.
+  - `TC-DB-002`: Verified exact count of 2,550 talks seeded with zero null titles, slugs, or TED URLs.
+  - `TC-DB-003`: GIN trigram and full-text search indexes configured on `talks` (`idx_talks_search`, `talks(title)`, `talks(speaker)`).
+  - `TC-DB-004`: `profiles` table enforces username regex `^[a-z0-9_]{3,30}$` with case-insensitive `CITEXT`.
   - `TC-DB-005`: `favorites` composite primary key `(user_id, talk_id)` prevents duplicate bookmarks.
-  - `TC-DB-006`: `user_activity` enforces `event_type IN ('view', 'favorite', 'unfavorite', 'search')`.
+  - `TC-DB-006`: `user_activity` enforces `event_type IN ('view', 'ted_click', 'search', 'favorite', 'unfavorite')`.
   - `TC-DB-007`: `user_preferences` stores `preferred_tags text[]` array cleanly.
   - `TC-DB-008`: Row Level Security (RLS) active and verified on `profiles`, `favorites`, `user_preferences`, and `user_activity`.
 

@@ -2,7 +2,7 @@
 
 **Document ID:** TI-TALKWISE-001  
 **Project:** TalkWise — Personalized TED Talks Recommendation System  
-**Repository:** `D:\Desktop\personalized-ted-talks-recommender`  
+**Repository:** `personalized-ted-talks-recommender`  
 **Branch:** `student/shivam137421`  
 **Generated Date:** 2026-11-27  
 **Author:** Shivam Yadav  
@@ -31,7 +31,7 @@ This document catalogues all existing automated test suites, evaluation scripts,
 ### 2.1. Machine Learning Test Suite (`ml/tests/`)
 
 #### 1. `ml/tests/test_collaborative.py`
-- **File Path:** [ml/tests/test_collaborative.py](file:///d:/Desktop/personalized-ted-talks-recommender/ml/tests/test_collaborative.py)
+- **File Path:** [ml/tests/test_collaborative.py](../ml/tests/test_collaborative.py)
 - **Size:** 5,544 bytes
 - **Test Type:** Unit & Integration (Machine Learning)
 - **Framework:** Python `unittest`
@@ -48,7 +48,7 @@ This document catalogues all existing automated test suites, evaluation scripts,
 - **Current Status:** PASS (7/7 passing in ~1.2s)
 
 #### 2. `ml/tests/test_hybrid.py`
-- **File Path:** [ml/tests/test_hybrid.py](file:///d:/Desktop/personalized-ted-talks-recommender/ml/tests/test_hybrid.py)
+- **File Path:** [ml/tests/test_hybrid.py](../ml/tests/test_hybrid.py)
 - **Size:** 7,371 bytes
 - **Test Type:** Unit (Hybrid Blending & Ranking Metrics)
 - **Framework:** Python `unittest`
@@ -69,7 +69,7 @@ This document catalogues all existing automated test suites, evaluation scripts,
 - **Current Status:** PASS (11/11 passing in ~0.9s)
 
 #### 3. `ml/tests/test_preprocessing.py`
-- **File Path:** [ml/tests/test_preprocessing.py](file:///d:/Desktop/personalized-ted-talks-recommender/ml/tests/test_preprocessing.py)
+- **File Path:** [ml/tests/test_preprocessing.py](../ml/tests/test_preprocessing.py)
 - **Size:** 6,461 bytes
 - **Test Type:** Unit & Data Integrity (NLP & Feature Pipeline)
 - **Framework:** Python `unittest`
@@ -96,7 +96,7 @@ This document catalogues all existing automated test suites, evaluation scripts,
 - **Current Status:** PASS (16/16 passing in ~0.8s)
 
 #### 4. `ml/tests/test_service.py`
-- **File Path:** [ml/tests/test_service.py](file:///d:/Desktop/personalized-ted-talks-recommender/ml/tests/test_service.py)
+- **File Path:** [ml/tests/test_service.py](../ml/tests/test_service.py)
 - **Size:** 7,829 bytes
 - **Test Type:** Integration & Security (FastAPI Microservice)
 - **Framework:** Python `unittest`
@@ -124,7 +124,7 @@ This document catalogues all existing automated test suites, evaluation scripts,
 ### 2.2. Offline Model Evaluation Benchmark
 
 #### 5. `ml/scripts/evaluate.py`
-- **File Path:** [ml/scripts/evaluate.py](file:///d:/Desktop/personalized-ted-talks-recommender/ml/scripts/evaluate.py)
+- **File Path:** [ml/scripts/evaluate.py](../ml/scripts/evaluate.py)
 - **Size:** 12,850 bytes
 - **Test Type:** Offline ML Benchmark / Experimental Evaluation
 - **Execution Command:** `$env:PYTHONPATH="ml/src;."; .venv\Scripts\python.exe ml/scripts/evaluate.py`

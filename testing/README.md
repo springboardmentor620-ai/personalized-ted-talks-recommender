@@ -13,7 +13,7 @@ testing/
 ├── README.md                              <- Directory index and execution guide (this file)
 ├── FINAL_QA_REPORT.md                     <- Comprehensive 19-section formal QA report
 ├── TEST_PLAN.md                           <- Master Test Plan (Scope, strategy, risks, schedule)
-├── TEST_CASES.md                          <- 75+ Detailed formal test specifications
+├── TEST_CASES.md                          <- Formal test specifications (FE specs + 83 executed checks)
 ├── test_cases.csv                         <- Tabular machine-readable test cases register
 ├── TEST_INVENTORY.md                      <- Component, API, ML, and database test asset inventory
 ├── TEST_EXECUTION_REPORT.md               <- Empirical results, logs, and performance benchmarks
@@ -47,16 +47,16 @@ testing/
 
 | Document | Purpose & Description | Status |
 | :--- | :--- | :--- |
-| **[FINAL_QA_REPORT.md](file:///d:/Desktop/personalized-ted-talks-recommender/testing/FINAL_QA_REPORT.md)** | The definitive 19-section QA sign-off document for engineering stakeholders. | Certified |
-| **[TEST_PLAN.md](file:///d:/Desktop/personalized-ted-talks-recommender/testing/TEST_PLAN.md)** | Strategy, scope, test tools, entrance/exit criteria, and resource allocation. | Baseline |
-| **[TEST_CASES.md](file:///d:/Desktop/personalized-ted-talks-recommender/testing/TEST_CASES.md)** | Granular test cases across FE, BE, API, ML, DB, Security, and Regression. | 83 Checks |
-| **[test_cases.csv](file:///d:/Desktop/personalized-ted-talks-recommender/testing/test_cases.csv)** | CSV export of all test cases, objectives, procedures, and pass/fail states. | Machine-Readable |
-| **[TEST_INVENTORY.md](file:///d:/Desktop/personalized-ted-talks-recommender/testing/TEST_INVENTORY.md)** | Catalog of tested modules, endpoints, ML algorithms, and database objects. | Inventory |
-| **[TEST_EXECUTION_REPORT.md](file:///d:/Desktop/personalized-ted-talks-recommender/testing/TEST_EXECUTION_REPORT.md)** | Empirical test execution logs, latency measurements, and quality gate results. | 100% Passed |
-| **[DEFECT_REGISTER.md](file:///d:/Desktop/personalized-ted-talks-recommender/testing/DEFECT_REGISTER.md)** | Catalog of closed defects (`BUG-001`, `BUG-002`, `BUG-003`) and architectural notes. | 0 Open Bugs |
-| **[REQUIREMENTS_TRACEABILITY_MATRIX.md](file:///d:/Desktop/personalized-ted-talks-recommender/testing/REQUIREMENTS_TRACEABILITY_MATRIX.md)** | Bidirectional matrix mapping REQ-001 through REQ-018 to formal test cases. | 100% Traced |
-| **[TEST_ENVIRONMENT.md](file:///d:/Desktop/personalized-ted-talks-recommender/testing/TEST_ENVIRONMENT.md)** | Complete runtime specification (Node 26, Python 3.13, Vite 6, Supabase PG 15). | Certified |
-| **[TEST_SUMMARY.md](file:///d:/Desktop/personalized-ted-talks-recommender/testing/TEST_SUMMARY.md)** | Executive summary dashboard and high-level distribution breakdown. | Executive Summary |
+| **[FINAL_QA_REPORT.md](./FINAL_QA_REPORT.md)** | The definitive 19-section QA sign-off document for engineering stakeholders. | Certified |
+| **[TEST_PLAN.md](./TEST_PLAN.md)** | Strategy, scope, test tools, entrance/exit criteria, and resource allocation. | Baseline |
+| **[TEST_CASES.md](./TEST_CASES.md)** | Granular test cases across FE, BE, API, ML, DB, Security, and Regression. | 83 Live Checks + 18 FE Specs |
+| **[test_cases.csv](./test_cases.csv)** | CSV export of all 83 executed test cases, objectives, procedures, and outcomes. | Machine-Readable |
+| **[TEST_INVENTORY.md](./TEST_INVENTORY.md)** | Catalog of tested modules, endpoints, ML algorithms, and database objects. | Inventory |
+| **[TEST_EXECUTION_REPORT.md](./TEST_EXECUTION_REPORT.md)** | Empirical test execution logs, latency measurements, and quality gate results. | 100% Passed |
+| **[DEFECT_REGISTER.md](./DEFECT_REGISTER.md)** | Catalog of closed defects (`BUG-001`, `BUG-002`, `BUG-003`) and architectural notes. | 0 Open Bugs |
+| **[REQUIREMENTS_TRACEABILITY_MATRIX.md](./REQUIREMENTS_TRACEABILITY_MATRIX.md)** | Bidirectional matrix mapping REQ-001 through REQ-018 to formal test cases. | 100% Traced |
+| **[TEST_ENVIRONMENT.md](./TEST_ENVIRONMENT.md)** | Complete runtime specification (Node, Python 3.13, Vite 6, Supabase PG 15). | Certified |
+| **[TEST_SUMMARY.md](./TEST_SUMMARY.md)** | Executive summary dashboard and high-level distribution breakdown. | Executive Summary |
 
 ---
 

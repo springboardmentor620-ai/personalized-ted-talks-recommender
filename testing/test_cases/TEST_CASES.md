@@ -4,7 +4,7 @@
 **Author:** Shivam Yadav  
 **QA Lead:** Shivam Yadav  
 **Test Owner:** Shivam Yadav  
-**Total Test Cases:** 75  
+**Specification Scope:** 18 Frontend Specifications (`TC-FE-001`–`TC-FE-018`) & 83 Executed Automated QA Checks (`test_cases.csv`)  
 **Taxonomy Categories:** FE (18), BE (10), API (18), ML (16), DB (8), INT (6), E2E (5), SEC (7), PERF (5), REG (4), UAT (4)  
 **Status:** Baseline Specification & Execution Tracker  
 
