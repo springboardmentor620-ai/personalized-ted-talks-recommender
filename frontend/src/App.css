@@ -1023,3 +1023,48 @@ footer p {
     padding: 35px 15px;
   }
 }
+/* =====================================
+   MAIN APPLICATION LAYOUT
+===================================== */
+
+.learning-layout {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+    background: #080b14;
+}
+
+.app-main {
+    flex: 1;
+    min-width: 0;
+    margin-left: 260px;
+    transition: margin-left 0.3s ease;
+}
+
+.profile-loading {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    background: #080b14;
+    color: #ffffff;
+    text-align: center;
+    padding: 25px;
+}
+
+.profile-loading button {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    background: #8057e8;
+    color: white;
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+    .app-main {
+        margin-left: 82px;
+    }
+}

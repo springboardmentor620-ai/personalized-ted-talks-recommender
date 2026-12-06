@@ -1,0 +1,14 @@
+services:
+  backend:
+    build: .
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      TED_OLLAMA_URL: http://host.docker.internal:11434
+    volumes:
+      - ted-data:/data
+      - model-cache:/cache
+
+volumes:
+  ted-data:
+  model-cache:

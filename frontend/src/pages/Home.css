@@ -1,0 +1,246 @@
+.home-page {
+    min-height: 100vh;
+    padding: 35px 6% 70px;
+    background: #0b0e18;
+    color: #ffffff;
+}
+
+.home-hero {
+    min-height: 260px;
+    padding: 45px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(120deg, #211b45, #171b35, #101827);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 22px;
+}
+
+.hero-label,
+.section-label {
+    color: #a78bfa;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.home-hero h1 {
+    margin: 15px 0;
+    font-size: clamp(32px, 4vw, 49px);
+    line-height: 1.15;
+}
+
+.home-hero h1 span {
+    color: #a78bfa;
+}
+
+.home-hero p {
+    max-width: 580px;
+    color: #b7b8c8;
+    line-height: 1.7;
+}
+
+.hero-decoration {
+    font-size: 85px;
+    font-weight: 900;
+    color: rgba(255,255,255,0.12);
+}
+
+.hero-decoration span {
+    color: rgba(167,139,250,0.5);
+}
+
+.home-search {
+    max-width: 760px;
+    min-height: 62px;
+    margin: -30px auto 55px;
+    padding: 8px 10px 8px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #191d2c;
+    border: 1px solid #34364a;
+    border-radius: 14px;
+    position: relative;
+}
+
+.home-search input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: white;
+    font-size: 14px;
+}
+
+.home-search button {
+    padding: 13px 23px;
+    border: none;
+    border-radius: 9px;
+    background: #7c3aed;
+    color: white;
+    cursor: pointer;
+}
+
+.home-section {
+    margin-bottom: 55px;
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+}
+
+.section-heading h2 {
+    margin: 7px 0 0;
+    font-size: 25px;
+}
+
+.section-heading button {
+    border: none;
+    background: transparent;
+    color: #a78bfa;
+    cursor: pointer;
+}
+
+.category-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 15px;
+}
+
+.category-card {
+    min-height: 110px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px;
+    border: 1px solid #292d40;
+    border-radius: 14px;
+    background: #151a29;
+    color: white;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.category-card:hover {
+    transform: translateY(-4px);
+    border-color: #8b5cf6;
+}
+
+.category-card span {
+    font-size: 25px;
+}
+
+.talk-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.talk-card {
+    overflow: hidden;
+    border: 1px solid #292d40;
+    border-radius: 15px;
+    background: #151a29;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.talk-card:hover {
+    transform: translateY(-4px);
+    border-color: #8b5cf6;
+}
+
+.talk-thumbnail {
+    height: 175px;
+    position: relative;
+    background: #25283a;
+}
+
+.talk-thumbnail img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.thumbnail-placeholder {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #a78bfa;
+    font-size: 40px;
+    font-weight: 900;
+}
+
+.play-icon {
+    position: absolute;
+    right: 15px;
+    bottom: 15px;
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #7c3aed;
+    border-radius: 50%;
+}
+
+.talk-details {
+    padding: 17px;
+}
+
+.talk-details h3 {
+    margin: 0 0 9px;
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+.talk-speaker {
+    color: #a78bfa;
+    font-size: 13px;
+}
+
+.talk-description {
+    color: #a1a1aa;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.empty-message {
+    color: #a1a1aa;
+}
+
+@media (max-width: 900px) {
+    .talk-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .category-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .home-page {
+        padding: 20px 4%;
+    }
+
+    .home-hero {
+        padding: 28px;
+    }
+
+    .hero-decoration {
+        display: none;
+    }
+
+    .talk-grid {
+        grid-template-columns: 1fr;
+    }
+}

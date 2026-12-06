@@ -1,0 +1,20 @@
+.learning-layout .home-search .ted-voice-mic,
+.learning-layout .ai-input-container .ted-voice-mic { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; padding:0; border:1px solid #564772; background:#29243f; color:#dacaff; border-radius:10px; cursor:pointer; }
+.learning-layout .home-search .ted-voice-mic:hover,
+.learning-layout .ai-input-container .ted-voice-mic:hover { background:#40335d; }
+.learning-layout .home-search .ted-voice-mic.is-listening,
+.learning-layout .ai-input-container .ted-voice-mic.is-listening { background:#8b2846; border-color:#ff8cab; color:#fff; box-shadow:0 0 0 3px #ff8cab33; }
+.learning-layout .ted-voice-status { color:#c7b5ff; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.learning-layout .ted-voice-status:empty { display:none; }
+.learning-layout .home-voice-status { width:min(100%,820px); margin:-22px auto 25px; }
+.learning-layout .home-voice-status:has(.ted-voice-status:empty) { display:none; }
+.learning-layout .chat-voice-status { padding:8px 24px 0; }
+.learning-layout .chat-voice-status:has(.ted-voice-status:empty) { display:none; }
+.learning-layout .voice-settings { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; padding:10px 24px; color:#c5bddb; font-size:13px; border-bottom:1px solid #34364b; }
+.learning-layout .voice-settings label { display:flex; align-items:center; gap:8px; cursor:pointer; }
+.learning-layout .voice-settings input { accent-color:#a78bfa; width:16px; height:16px; }
+.learning-layout .voice-settings button,.learning-layout .ted-voice-read { display:inline-flex; align-items:center; gap:7px; border:1px solid #4b435f; border-radius:8px; padding:6px 10px; background:#25213a; color:#e4d9ff; font-size:12px; cursor:pointer; }
+.learning-layout .ted-voice-read { margin-top:10px; }
+.learning-layout .voice-settings button:hover,.learning-layout .ted-voice-read:hover { background:#3b3156; }
+.learning-layout .voice-settings button:disabled,.learning-layout .ted-voice-read:disabled { opacity:.5; cursor:not-allowed; }
+@media(max-width:600px){ .learning-layout .voice-settings,.learning-layout .chat-voice-status { padding-left:14px; padding-right:14px; } .learning-layout .home-search .ted-voice-mic,.learning-layout .ai-input-container .ted-voice-mic { flex-basis:40px; width:40px; height:40px; } }

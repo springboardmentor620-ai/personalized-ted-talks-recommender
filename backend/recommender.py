@@ -41,6 +41,60 @@ data["Link"] = [
     for _, row in data.iterrows()
 ]
 
+# ==========================================
+# RESTORE ORIGINAL TED TALK METADATA
+# ==========================================
+
+CATEGORIZED_CSV_PATH = BASE_DIR.parent / "ted_talks_categorized.csv"
+
+categorized_data = pd.read_csv(CATEGORIZED_CSV_PATH)
+
+# Remove duplicate title-speaker combinations
+categorized_data = categorized_data.drop_duplicates(
+    subset=["title", "speaker_name"]
+)
+
+# Create metadata lookup
+metadata_lookup = categorized_data.set_index(
+    ["title", "speaker_name"]
+)
+
+# Metadata columns to restore
+metadata_columns = [
+    "about_talk",
+    "categories",
+    "classification_score",
+    "duration",
+    "posted_date"
+]
+
+# Check matching records
+metadata_keys = list(
+    zip(data["title"], data["speaker_name"])
+)
+
+missing_keys = [
+    key for key in metadata_keys
+    if key not in metadata_lookup.index
+]
+
+if missing_keys:
+    raise ValueError(
+        f"Could not restore metadata for {len(missing_keys)} TED Talks."
+    )
+
+# Restore metadata without changing model row order
+for column in metadata_columns + [c for c in ("thumbnail", "thumbnail_url", "image", "image_url") if c in metadata_lookup.columns]:
+
+    data[column] = [
+        metadata_lookup.loc[key, column]
+        for key in metadata_keys
+    ]
+
+print("TED Metadata restored:", len(data))
+print("Categories available:", data["categories"].notna().sum())
+print("Descriptions available:", data["about_talk"].notna().sum())
+
 print("TED Links restored:", data["Link"].notna().sum())
 
 weighted_tfidf = model["weighted_tfidf"]
@@ -118,7 +172,10 @@ def normalize_scores(scores):
 # 5. HYBRID V2 SEARCH FUNCTION
 # ==========================================
 
-def search_talks(query: str, n: int = 5):
+def search_talks(query: str, n: int = 5, mode: str = "hybrid"):
+
+    if mode not in {"hybrid", "tfidf", "word2vec", "bert"}:
+        raise ValueError("Unknown ranking mode")
 
     if not isinstance(query, str) or not query.strip():
         return pd.DataFrame()
@@ -132,66 +189,20 @@ def search_talks(query: str, n: int = 5):
     if not clean_query:
         return pd.DataFrame()
 
-    # --------------------------------------
-    # Weighted TF-IDF similarity
-    # --------------------------------------
-
-    query_tfidf = weighted_tfidf.transform(
-        [clean_query]
-    )
-
-    tfidf_scores = cosine_similarity(
-        query_tfidf,
-        weighted_tfidf_matrix
-    ).flatten()
-
-    # --------------------------------------
-    # Word2Vec similarity
-    # --------------------------------------
-
-    query_w2v = get_query_word2vec(
-        clean_query
-    )
-
-    w2v_scores = cosine_similarity(
-        [query_w2v],
-        word2vec_embeddings
-    ).flatten()
-
-    # --------------------------------------
-    # BERT semantic similarity
-    # --------------------------------------
-
-    query_bert = bert_model.encode(
-        [clean_query],
-        normalize_embeddings=True,
-        convert_to_numpy=True
-    )
-
-    bert_scores = cosine_similarity(
-        query_bert,
-        bert_embeddings
-    ).flatten()
-
-    # --------------------------------------
-    # Normalize individual scores
-    # --------------------------------------
-
-    tfidf_scores = normalize_scores(tfidf_scores)
-
-    w2v_scores = normalize_scores(w2v_scores)
-
-    bert_scores = normalize_scores(bert_scores)
-
-    # --------------------------------------
-    # Hybrid V2 weighted scoring
-    # --------------------------------------
-
-    hybrid_scores = (
-        weights["weighted_tfidf"] * tfidf_scores
-        + weights["word2vec"] * w2v_scores
-        + weights["bert"] * bert_scores
-    )
+    scores = {}
+    if mode in {"tfidf", "hybrid"}:
+        query_tfidf = weighted_tfidf.transform([clean_query])
+        scores["tfidf"] = normalize_scores(cosine_similarity(query_tfidf, weighted_tfidf_matrix).flatten())
+    if mode in {"word2vec", "hybrid"}:
+        query_w2v = get_query_word2vec(clean_query)
+        scores["word2vec"] = normalize_scores(cosine_similarity([query_w2v], word2vec_embeddings).flatten())
+    if mode in {"bert", "hybrid"}:
+        query_bert = bert_model.encode([clean_query], normalize_embeddings=True, convert_to_numpy=True)
+        scores["bert"] = normalize_scores(cosine_similarity(query_bert, bert_embeddings).flatten())
+    if mode == "hybrid":
+        hybrid_scores = weights["weighted_tfidf"] * scores["tfidf"] + weights["word2vec"] * scores["word2vec"] + weights["bert"] * scores["bert"]
+    else:
+        hybrid_scores = scores[mode]
 
     # --------------------------------------
     # Sort recommendations

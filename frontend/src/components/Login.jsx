@@ -1,185 +1,42 @@
 import { useState } from "react";
-import {
-signInWithEmailAndPassword,
-signInWithPopup,
-sendPasswordResetEmail
-} from "firebase/auth";
-
+import { signInWithEmailAndPassword, signInWithPopup, sendPasswordResetEmail } from "firebase/auth";
+import { Eye, EyeOff, ArrowRight } from "lucide-react";
 import { auth, googleProvider } from "../firebase";
-
+import AuthLayout from "./AuthLayout";
+import { authError } from "./authErrors";
 import "./Login.css";
 
-function Login({ onSwitchToSignup }) {
-
-
-const [email, setEmail] = useState("");
-const [password, setPassword] = useState("");
-const [error, setError] = useState("");
-const [loading, setLoading] = useState(false);
-
-const handleEmailLogin = async (e) => {
-
-e.preventDefault();
-
-setError("");
-setLoading(true);
-
-try {
-
-  await signInWithEmailAndPassword(
-    auth,
-    email,
-    password
-  );
-
-} catch (error) {
-
-  setError(error.message);
-
-} finally {
-
-  setLoading(false);
-
+export default function Login({ onSwitchToSignup }) {
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [visible, setVisible] = useState(false);
+    const [busy, setBusy] = useState("");
+    const [error, setError] = useState("");
+    const [notice, setNotice] = useState("");
+    async function run(action, fn) {
+        if (busy) return;
+        setBusy(action); setError(""); setNotice("");
+        try { await fn(); } catch (err) { setError(authError(err)); }
+        finally { setBusy(""); }
+    }
+    function reset() {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setNotice(""); setError("Enter your email address first."); return; }
+        run("reset", async () => {
+            try { await sendPasswordResetEmail(auth, email.trim()); }
+            catch (err) { if (err.code !== "auth/user-not-found") throw err; }
+            setNotice("If an account exists for this email, a password reset message will be sent.");
+        });
+    }
+    return <AuthLayout title="Welcome back" subtitle="Sign in to continue your learning journey.">
+        <form className="auth-form" onSubmit={e => { e.preventDefault(); run("login", () => signInWithEmailAndPassword(auth, email.trim(), password)); }}>
+            <label htmlFor="login-email">Email address</label><input id="login-email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" disabled={!!busy}/>
+            <label htmlFor="login-password">Password</label><div className="auth-password"><input id="login-password" type={visible?"text":"password"} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter password" disabled={!!busy}/><button type="button" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={19}/>:<Eye size={19}/>}</button></div>
+            <button type="button" className="auth-text-button auth-forgot" disabled={!!busy} onClick={reset}>{busy==="reset"?"Sending…":"Forgot password?"}</button>
+            {error && <p className="auth-error" role="alert">{error}</p>}{notice && <p className="auth-notice" role="status">{notice}</p>}
+            <button className="auth-primary" disabled={!!busy}>{busy==="login"?"Signing in…":"Sign in"}<ArrowRight size={18}/></button>
+        </form>
+        <div className="auth-divider">or continue with</div>
+        <button type="button" className="auth-google" disabled={!!busy} onClick={()=>run("google",()=>signInWithPopup(auth,googleProvider))}><span aria-hidden="true">G</span>{busy==="google"?"Connecting…":"Google"}</button>
+        <p className="auth-switch">New to TED AI? <button type="button" className="auth-text-button" disabled={!!busy} onClick={onSwitchToSignup}>Create an account</button></p>
+    </AuthLayout>;
 }
-
-};
-
-const handleGoogleLogin = async () => {
-
-setError("");
-
-try {
-
-  await signInWithPopup(auth, googleProvider);
-
-} catch (error) {
-
-  setError(error.message);
-
-}
-
-};
-
-const handleForgotPassword = async () => {
-
-if (!email) {
-  setError("Enter your email address first.");
-  return;
-}
-
-try {
-
-  await sendPasswordResetEmail(auth, email);
-
-  alert("Password reset email sent!");
-
-} catch (error) {
-
-  setError(error.message);
-
-}
-
-};
-
-return (
-
-<div className="login-page">
-
-  <div className="login-container">
-
-    <div className="login-brand">
-
-      <h1>TED<span>AI</span></h1>
-
-      <p>
-        Discover Ideas.
-        <br />
-        Expand Your Thinking.
-      </p>
-
-      <div className="brand-description">
-        Your personal AI-powered TED Talk
-        recommendation platform.
-      </div>
-
-    </div>
-
-    <div className="login-form-section">
-
-      <h2>Welcome Back</h2>
-
-      <p className="login-subtitle">
-        Sign in to continue your learning journey.
-      </p>
-
-      <form onSubmit={handleEmailLogin}>
-
-        <label>Email Address</label>
-
-        <input
-          type="email"
-          placeholder="Enter your email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-
-        <label>Password</label>
-
-        <input
-          type="password"
-          placeholder="Enter your password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-
-        <div className="forgot-password">
-          <span onClick={handleForgotPassword}>
-            Forgot Password?
-          </span>
-        </div>
-
-        {error && (
-          <p className="login-error">{error}</p>
-        )}
-
-        <button
-          type="submit"
-          className="login-button"
-          disabled={loading}
-        >
-          {loading ? "Signing in..." : "Sign In"}
-        </button>
-
-      </form>
-
-      <div className="divider">
-        <span>OR</span>
-      </div>
-
-      <button
-        className="google-button"
-        onClick={handleGoogleLogin}
-      >
-        Continue with Google
-      </button>
-
-      <p className="signup-text">
-        New to TED AI?{" "}
-        <span onClick={onSwitchToSignup}>
-            Create an account
-        </span>
-      </p>
-
-    </div>
-
-  </div>
-
-</div>
-
-);
-
-}
-
-export default Login;

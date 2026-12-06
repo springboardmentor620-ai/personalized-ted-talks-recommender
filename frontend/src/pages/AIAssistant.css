@@ -1,0 +1,30 @@
+/* Styles specific to the new streaming chat; the shared dark theme is in Integration.css. */
+.learning-layout .ai-chat-container { min-width: 0; }
+.learning-layout .ai-message.assistant { width: 100%; max-width: 100%; }
+.learning-layout .ai-message.assistant .ai-message-content { flex: 1; }
+.learning-layout .ai-message.user { max-width: 90%; }
+.learning-layout .ai-messages { height: clamp(310px, 52vh, 660px); }
+.learning-layout .chat-markdown { min-width: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.7; }
+.learning-layout .chat-markdown p { margin: 0 0 8px; white-space: pre-wrap; }
+.learning-layout .chat-markdown :is(h3,h4,h5,h6) { font-weight: 750; color: #f3efff; margin: 16px 0 8px; font-size: 17px; line-height: 1.4; }
+.learning-layout .chat-markdown :is(ul,ol) { padding-left: 22px; margin: 8px 0 14px; }
+.learning-layout .chat-markdown li { margin: 5px 0; }
+.learning-layout .chat-markdown a { color: #c8b5ff; text-decoration: underline; overflow-wrap: anywhere; }
+.learning-layout .chat-markdown code { background: #101522; padding: 2px 5px; border-radius: 4px; font: 13px/1.6 Consolas,monospace; }
+.learning-layout .chat-markdown .chat-code { overflow: hidden; border: 1px solid #3a4055; border-radius: 10px; background: #101522; margin: 12px 0; }
+.learning-layout .chat-code > span { display: block; padding: 8px 12px; color: #b3bdd2; background: #171e2d; font-size: 12px; }
+.learning-layout .chat-code pre { margin: 0; padding: 14px; overflow-x: auto; white-space: pre; }
+.learning-layout .chat-code pre code { padding: 0; background: transparent; }
+.learning-layout .chat-table-wrap { overflow-x: auto; margin: 12px 0; }
+.learning-layout .chat-markdown table { border-collapse: collapse; width: 100%; min-width: 260px; }
+.learning-layout .chat-markdown :is(th,td) { padding: 9px 12px; text-align: left; vertical-align: top; border: 1px solid #434a60; }
+.learning-layout .chat-markdown th { background: #352b51; }
+.learning-layout .chat-markdown hr { border: 0; border-top: 1px solid #41495c; margin: 14px 0; }
+.learning-layout .ai-input-container textarea { display: block; flex: 1; min-width: 0; width: 100%; resize: vertical; max-height: 180px; padding: 10px; border: none; outline: none; background: transparent; color: #f5f2ff; font: inherit; line-height: 1.5; }
+.learning-layout .chat-error { margin: 14px 22px 0; padding: 12px; background: #35202e; border: 1px solid #70404e; color: #ffcad4; border-radius: 9px; font-size: 14px; }
+.learning-layout .chat-error button { margin-left: 8px; padding: 5px 10px; border: 1px solid #9f6777; background: transparent; color: #fff; border-radius: 6px; }
+.learning-layout .chat-talks { display: grid; gap: 8px; margin-top: 16px; }
+.learning-layout .chat-talks button { text-align: left; display: grid; gap: 4px; color: #f1ecff; border: 1px solid #51446f; background: #29223f; padding: 12px; border-radius: 9px; }
+.learning-layout .chat-talks button span { color: #c5b9e4; font-size: 12px; }
+.learning-layout .ai-message-content small { display: block; color: #ffbdc8; margin-top: 8px; }
+@media (max-width: 600px) { .learning-layout .ai-message.user { max-width: 100%; } .learning-layout .ai-message.assistant { gap: 7px; } .learning-layout .chat-markdown { font-size: 14px; } .learning-layout .ai-input-container textarea { padding: 7px; } }

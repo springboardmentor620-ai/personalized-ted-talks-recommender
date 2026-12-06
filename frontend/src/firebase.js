@@ -5,12 +5,12 @@ import {
 } from "firebase/auth";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBSiVV1nt5dTxGsQlZp5-S63GXBhAzufiU",
-  authDomain: "ted-ai-recommender.firebaseapp.com",
-  projectId: "ted-ai-recommender",
-  storageBucket: "ted-ai-recommender.firebasestorage.app",
-  messagingSenderId: "581222902325",
-  appId: "1:581222902325:web:12a2ee7f22a7bb5b00df7c"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
 const app = initializeApp(firebaseConfig);

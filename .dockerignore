@@ -1,0 +1,7 @@
+**
+!backend/
+!backend/*.py
+!requirements.txt
+!hybrid_v2_model.pkl
+!ted_main_v2.csv
+!ted_talks_categorized.csv

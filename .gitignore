@@ -227,3 +227,7 @@ __pycache__/
 .env.*
 !.env.example
 frontend/model.pkl
+
+*.db
+*.db-shm
+*.db-wal
