@@ -11,6 +11,7 @@ from pathlib import Path
 from datetime import date
 import pandas as pd
 import json
+import os
 
 # ==========================================
 # 1. EXISTING HYBRID V2 RECOMMENDER
@@ -116,6 +117,10 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://127.0.0.1:5174",
         "http://localhost:3000"
+    ] + [
+        origin.strip()
+        for origin in os.getenv("TED_CORS_ORIGINS", "").split(",")
+        if origin.strip()
     ],
     allow_credentials=True,
     allow_methods=["*"],
