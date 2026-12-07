@@ -352,7 +352,7 @@ def add_picture_fit(slide, img_path, box_left, box_top, box_w, box_h):
     )
 
 
-def add_slide_chrome(slide, eyebrow, title, slide_num, total_slides=8):
+def add_slide_chrome(slide, eyebrow, title, slide_num, total_slides=9):
     """Applies clean editorial header bar, category eyebrow, title, and footer."""
     set_slide_bg(slide, WHITE)
     # Top thin TED red bar
@@ -457,7 +457,7 @@ def build_slide_1(prs):
     )
     add_textbox(
         slide, 6.20, 6.32, 6.00, 0.54,
-        text="Architecture: Python  •  Scikit-Learn  •  SciPy  •  Streamlit\nEvaluated over 257 Verified Queries  •  14/14 QA Tests Passing",
+        text="Architecture: Python  •  Scikit-Learn  •  SciPy  •  Streamlit\nEvaluated over 257 Verified Queries  •  15/15 QA Tests Passing",
         font_size=11.0, color=RGBColor(0x9C, 0xA3, 0xAF), align=PP_ALIGN.RIGHT, line_spacing=1.3
     )
 
@@ -727,7 +727,7 @@ def build_slide_7(prs):
     # Bottom Right: Automated QA Card
     add_rect(slide, 8.90, 4.92, 3.88, 1.92, fill_color=BG_GREEN_TINT, line_color=RGBColor(0x86, 0xEF, 0xAC), rounded=True)
     add_textbox(slide, 9.10, 5.04, 3.48, 0.30, text="AUTOMATED QA SUITE", font_size=10.5, bold=True, color=GREEN_ACCENT)
-    add_textbox(slide, 9.10, 5.34, 3.48, 0.38, text="14 / 14 Unit Tests Passing", font_size=16, bold=True, color=CHARCOAL)
+    add_textbox(slide, 9.10, 5.34, 3.48, 0.38, text="15 / 15 Unit Tests Passing", font_size=16, bold=True, color=CHARCOAL)
     add_textbox(
         slide, 9.10, 5.76, 3.48, 1.00,
         text="• Slim catalog & sparse .npz load verification\n• Semantic TF-IDF query & alpha blending\n• Category mapping, watchlists & XSS escaping",
@@ -790,6 +790,61 @@ def build_slide_8(prs):
     )
 
 
+def build_slide_9(prs):
+    slide = prs.slides.add_slide(prs.slide_layouts[6])
+    set_slide_bg(slide, CHARCOAL)
+
+    # Left vertical TED Red accent stripe
+    add_rect(slide, 0, 0, 0.22, 7.5, fill_color=TED_RED)
+
+    # Top program badge & TED mark
+    add_rect(slide, 0.85, 1.35, 1.05, 0.56, fill_color=TED_RED, rounded=True)
+    add_textbox(
+        slide, 0.85, 1.35, 1.05, 0.56,
+        text="TED", font_size=21, bold=True, color=WHITE,
+        align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE
+    )
+    add_textbox(
+        slide, 2.08, 1.46, 8.5, 0.36,
+        text="INFOSYS SPRINGBOARD INTERNSHIP PROGRAM",
+        font_size=13, bold=True, color=RGBColor(0xD1, 0xD5, 0xDB)
+    )
+
+    # Central Thank You Headline
+    add_textbox(
+        slide, 0.85, 2.35, 11.4, 1.15,
+        text="Thank You",
+        font_size=54, bold=True, color=WHITE
+    )
+    add_textbox(
+        slide, 0.85, 3.55, 11.4, 0.70,
+        text="Questions, Feedback & Live Web Application Demonstration",
+        font_size=20, color=RGBColor(0xD1, 0xD5, 0xDB)
+    )
+
+    # Subtle red rule
+    add_rect(slide, 0.85, 4.42, 2.8, 0.06, fill_color=TED_RED)
+
+    # Bottom Summary Strip
+    add_rect(slide, 0.85, 5.48, 11.6, 1.15, fill_color=RGBColor(0x0B, 0x11, 0x1E),
+             line_color=RGBColor(0x37, 0x41, 0x51), line_width=1.0, rounded=True)
+    add_textbox(
+        slide, 1.15, 5.66, 7.8, 0.80,
+        text="Personalized TED Talks Recommendation System Using Machine Learning\nDeveloper: Shaheed Shaik",
+        font_size=13, bold=True, color=WHITE, line_spacing=1.35
+    )
+    add_textbox(
+        slide, 8.95, 5.66, 3.25, 0.80,
+        text="2,550 Talks  •  416 Topics\nHybrid ML  •  15/15 QA Passing",
+        font_size=11.5, color=RGBColor(0x9C, 0xA3, 0xAF), align=PP_ALIGN.RIGHT, line_spacing=1.35
+    )
+    add_textbox(
+        slide, 11.2, 7.05, 1.25, 0.28,
+        text="09 / 09", font_size=9.5, bold=True,
+        color=RGBColor(0x9C, 0xA3, 0xAF), align=PP_ALIGN.RIGHT
+    )
+
+
 def main():
     os.makedirs("docs/figures", exist_ok=True)
     print("Generating custom architecture and flow diagrams...")
@@ -808,10 +863,11 @@ def main():
     build_slide_6(prs)
     build_slide_7(prs)
     build_slide_8(prs)
+    build_slide_9(prs)
 
     out_pptx = "docs/TED_Talks_Discovery_Presentation.pptx"
     prs.save(out_pptx)
-    print(f"Saved 8-slide presentation to: {out_pptx}")
+    print(f"Saved 9-slide presentation to: {out_pptx}")
 
 
 if __name__ == "__main__":
