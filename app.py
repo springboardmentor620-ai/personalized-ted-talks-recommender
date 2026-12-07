@@ -1330,6 +1330,8 @@ if "guest_watchlists" not in st.session_state:
     st.session_state.guest_watchlists = _default_watchlists()
 if "auth_feedback" not in st.session_state:
     st.session_state.auth_feedback = None
+if "show_auth_page" not in st.session_state:
+    st.session_state.show_auth_page = False
 if "save_target_folder_select" not in st.session_state:
     st.session_state.save_target_folder_select = "Watch Later"
 if "wl_folder_select" not in st.session_state:
@@ -1465,37 +1467,14 @@ with st.sidebar:
         </div>
     """)
 
-    if st.session_state.get("auth_feedback"):
-        ok_msg, msg_text = st.session_state.auth_feedback
-        if ok_msg:
-            st.success(msg_text)
-        else:
-            st.error(msg_text)
-        st.session_state.auth_feedback = None
-
     if is_guest:
-        with st.expander("Login / Sign Up", expanded=False):
-            tab_login, tab_signup = st.tabs(["Login", "Sign Up"])
-            with tab_login:
-                with st.form("sidebar_login_form", clear_on_submit=False):
-                    login_user = st.text_input("Username", placeholder="e.g. shaheed", key="login_user_input")
-                    login_pass = st.text_input("Password", type="password", placeholder="Enter password", key="login_pass_input")
-                    if st.form_submit_button("Sign In", width="stretch"):
-                        ok, msg = _authenticate_user(login_user, login_pass)
-                        st.session_state.auth_feedback = (ok, msg)
-                        st.rerun()
-            with tab_signup:
-                with st.form("sidebar_signup_form", clear_on_submit=False):
-                    reg_name = st.text_input("Full Name", placeholder="e.g. Shaheed Shaik", key="reg_name_input")
-                    reg_user = st.text_input("Username", placeholder="3–24 chars (a-z, 0-9, _)", key="reg_user_input")
-                    reg_pass = st.text_input("Password", type="password", placeholder="Min 4 characters", key="reg_pass_input")
-                    if st.form_submit_button("Create Account", width="stretch"):
-                        ok, msg = _register_user(reg_name, reg_user, reg_pass)
-                        st.session_state.auth_feedback = (ok, msg)
-                        st.rerun()
+        if st.button("Login / Sign Up", key="sidebar_open_auth_btn", width="stretch"):
+            st.session_state.show_auth_page = True
+            st.rerun()
     else:
         if st.button("Sign Out", key="sidebar_signout_btn", width="stretch"):
             _switch_active_user("guest", "Guest", is_guest=True)
+            st.session_state.show_auth_page = False
             st.session_state.auth_feedback = (True, "Switched back to Guest mode.")
             st.rerun()
 
@@ -1508,8 +1487,77 @@ with st.sidebar:
 
 
 # ==============================================================================
-# 8. EDITORIAL APPLICATION HEADER
+# 8. DEDICATED AUTHENTICATION PAGE (LOGIN / SIGN UP) OR EDITORIAL HEADER
 # ==============================================================================
+def render_auth_page():
+    """Renders a clean centered Login / Sign Up page separate from the sidebar."""
+    st.html(f"""
+        <header class="app-header">
+            <div class="brand-lockup">
+                <span class="ted-wordmark">TED</span>
+                <div>
+                    <h1 class="brand-title">Account Sign In</h1>
+                    <p class="brand-subtitle">Sign in or create an account to save your personal Watchlist Folders</p>
+                </div>
+            </div>
+            <div class="catalog-meta">{len(df):,} Talks · {len(popular_tags):,} Topics</div>
+        </header>
+    """)
+
+    _, col_mid, _ = st.columns([1.15, 2.2, 1.15])
+    with col_mid:
+        if st.button("Back to Discovery", key="auth_back_btn", width="content"):
+            st.session_state.show_auth_page = False
+            st.rerun()
+
+        if st.session_state.get("auth_feedback"):
+            ok_msg, msg_text = st.session_state.auth_feedback
+            if ok_msg:
+                st.success(msg_text)
+            else:
+                st.error(msg_text)
+            st.session_state.auth_feedback = None
+
+        with st.container(border=True):
+            tab_login, tab_signup = st.tabs(["Login", "Sign Up"])
+            with tab_login:
+                st.html("<div style='font-size:0.86rem; color:#4B5563; margin-bottom:0.5rem;'>Welcome back. Sign in to access your saved Watchlist Folders.</div>")
+                with st.form("auth_page_login_form", clear_on_submit=False):
+                    login_user = st.text_input("Username", placeholder="e.g. shaheed", key="login_user_input")
+                    login_pass = st.text_input("Password", type="password", placeholder="Enter password", key="login_pass_input")
+                    if st.form_submit_button("Sign In", width="stretch"):
+                        ok, msg = _authenticate_user(login_user, login_pass)
+                        if ok:
+                            st.session_state.show_auth_page = False
+                            st.session_state.auth_feedback = (True, msg)
+                        else:
+                            st.session_state.auth_feedback = (False, msg)
+                        st.rerun()
+            with tab_signup:
+                st.html("<div style='font-size:0.86rem; color:#4B5563; margin-bottom:0.5rem;'>Create a free profile. Any talks saved as Guest will carry over.</div>")
+                with st.form("auth_page_signup_form", clear_on_submit=False):
+                    reg_name = st.text_input("Full Name", placeholder="e.g. Shaheed Shaik", key="reg_name_input")
+                    reg_user = st.text_input("Username", placeholder="3–24 chars (a-z, 0-9, _)", key="reg_user_input")
+                    reg_pass = st.text_input("Password", type="password", placeholder="Min 4 characters", key="reg_pass_input")
+                    if st.form_submit_button("Create Account", width="stretch"):
+                        ok, msg = _register_user(reg_name, reg_user, reg_pass)
+                        if ok:
+                            st.session_state.show_auth_page = False
+                            st.session_state.auth_feedback = (True, msg)
+                        else:
+                            st.session_state.auth_feedback = (False, msg)
+                        st.rerun()
+
+        if st.button("Continue as Guest", key="continue_guest_btn", width="stretch"):
+            st.session_state.show_auth_page = False
+            st.rerun()
+
+
+if st.session_state.show_auth_page:
+    render_auth_page()
+    st.stop()
+
+
 st.html(f"""
     <header class="app-header">
         <div class="brand-lockup">

@@ -191,14 +191,21 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
                 self.assertFalse(at.exception)
                 self.assertTrue(at.session_state["current_user"]["is_guest"])
                 self.assertEqual(at.session_state["current_user"]["display_name"], "Guest")
+                self.assertFalse(at.session_state["show_auth_page"])
 
-                # Sign up a new user via sidebar Sign Up form
-                at.sidebar.text_input(key="reg_name_input").set_value("Shaheed Test")
-                at.sidebar.text_input(key="reg_user_input").set_value("shaheed_qa")
-                at.sidebar.text_input(key="reg_pass_input").set_value("secret99")
-                signup_btn = [b for b in at.sidebar.button if b.label == "Create Account"][0]
+                # Click sidebar "Login / Sign Up" button to open dedicated auth page
+                at.sidebar.button(key="sidebar_open_auth_btn").click().run()
+                self.assertFalse(at.exception)
+                self.assertTrue(at.session_state["show_auth_page"])
+
+                # Sign up a new user on the dedicated auth page
+                at.text_input(key="reg_name_input").set_value("Shaheed Test")
+                at.text_input(key="reg_user_input").set_value("shaheed_qa")
+                at.text_input(key="reg_pass_input").set_value("secret99")
+                signup_btn = [b for b in at.button if b.label == "Create Account"][0]
                 signup_btn.click().run()
                 self.assertFalse(at.exception)
+                self.assertFalse(at.session_state["show_auth_page"])
                 self.assertFalse(at.session_state["current_user"]["is_guest"])
                 self.assertEqual(at.session_state["current_user"]["username"], "shaheed_qa")
 
@@ -213,17 +220,23 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
                 self.assertTrue(at.session_state["current_user"]["is_guest"])
                 self.assertNotIn(member_talk, at.session_state["watchlist_folders"]["Watch Later"])
 
-                # Log back in with wrong password (error), then valid password (restores saved talk)
-                at.sidebar.text_input(key="login_user_input").set_value("shaheed_qa")
-                at.sidebar.text_input(key="login_pass_input").set_value("wrongpw")
-                signin_btn = [b for b in at.sidebar.button if b.label == "Sign In"][0]
+                # Reopen Login / Sign Up page, test invalid password then valid login
+                at.sidebar.button(key="sidebar_open_auth_btn").click().run()
+                self.assertTrue(at.session_state["show_auth_page"])
+
+                at.text_input(key="login_user_input").set_value("shaheed_qa")
+                at.text_input(key="login_pass_input").set_value("wrongpw")
+                signin_btn = [b for b in at.button if b.label == "Sign In"][0]
                 signin_btn.click().run()
+                self.assertTrue(at.session_state["show_auth_page"])
                 self.assertTrue(at.session_state["current_user"]["is_guest"])
 
-                at.sidebar.text_input(key="login_user_input").set_value("shaheed_qa")
-                at.sidebar.text_input(key="login_pass_input").set_value("secret99")
-                signin_btn = [b for b in at.sidebar.button if b.label == "Sign In"][0]
+                at.text_input(key="login_user_input").set_value("shaheed_qa")
+                at.text_input(key="login_pass_input").set_value("secret99")
+                signin_btn = [b for b in at.button if b.label == "Sign In"][0]
                 signin_btn.click().run()
+                self.assertFalse(at.exception)
+                self.assertFalse(at.session_state["show_auth_page"])
                 self.assertFalse(at.session_state["current_user"]["is_guest"])
                 self.assertIn(member_talk, at.session_state["watchlist_folders"]["Watch Later"])
             finally:
