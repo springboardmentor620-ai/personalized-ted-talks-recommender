@@ -6,10 +6,15 @@ Developer: Shaheed Shaik
 """
 
 import os
+import re
 import ast
 import html
+import json
+import hmac
 import pickle
 import random
+import hashlib
+import secrets
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -163,13 +168,69 @@ def inject_design_system():
         letter-spacing: 0.06em;
         margin: 0.25rem 0 0.45rem 0;
     }
-    .sidebar-footer {
+    .sidebar-account-anchor {
         margin-top: auto;
-        padding-top: 1rem;
+        padding-top: 0.75rem;
         border-top: 1px solid var(--border-hairline);
+    }
+    .sidebar-user-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.55rem;
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-hairline);
+        border-radius: 10px;
+        padding: 0.5rem 0.65rem;
+        margin-bottom: 0.5rem;
+    }
+    .sidebar-user-left {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        min-width: 0;
+    }
+    .sidebar-user-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         font-size: 0.78rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        flex-shrink: 0;
+    }
+    .sidebar-user-name {
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: var(--ink-primary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.2;
+    }
+    .sidebar-user-role {
+        font-size: 0.7rem;
         color: var(--ink-muted);
-        line-height: 1.5;
+        line-height: 1.2;
+    }
+    .sidebar-user-pill {
+        font-size: 0.66rem;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 999px;
+        letter-spacing: 0.02em;
+        flex-shrink: 0;
+    }
+    .sidebar-footer {
+        margin-top: 0.65rem;
+        padding-top: 0.7rem;
+        border-top: 1px solid var(--border-hairline);
+        font-size: 0.76rem;
+        color: var(--ink-muted);
+        line-height: 1.45;
     }
 
     /* Crisp High-Contrast Form Inputs */
@@ -1138,10 +1199,137 @@ def get_trending_picks(top_n: int = 6, duration_filter: str = "All Durations", v
     return results
 
 
+# ==============================================================================
+# 6B. USER SESSION & LIGHTWEIGHT AUTHENTICATION HELPERS
+# ==============================================================================
+USER_STORE_PATH = os.environ.get("TED_USER_STORE_PATH", "data/processed/user_accounts.json")
+
+
+def _default_watchlists() -> dict:
+    """Returns a fresh copy of default Watchlist Folders."""
+    return {name: [] for name in DEFAULT_FOLDERS}
+
+
+def _hash_password(password: str, salt: str = None) -> tuple:
+    """Hashes a plaintext password with salted PBKDF2-HMAC-SHA256."""
+    use_salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        use_salt.encode("utf-8"),
+        100_000,
+    ).hex()
+    return use_salt, digest
+
+
+def _load_user_store() -> dict:
+    """Loads persisted local user profiles safely if available."""
+    if os.path.exists(USER_STORE_PATH):
+        try:
+            with open(USER_STORE_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+        except (OSError, ValueError, TypeError):
+            pass
+    return {}
+
+
+def _save_user_store(store: dict) -> None:
+    """Persists user profiles locally while tolerating read-only environments."""
+    try:
+        os.makedirs(os.path.dirname(USER_STORE_PATH), exist_ok=True)
+        with open(USER_STORE_PATH, "w", encoding="utf-8") as f:
+            json.dump(store, f, indent=2)
+    except OSError:
+        pass
+
+
+def _persist_active_user_watchlists() -> None:
+    """Snapshots active watchlist folders to Guest state or signed-in profile."""
+    user = st.session_state.get("current_user", {"username": "guest", "is_guest": True})
+    folders_copy = {k: list(v) for k, v in st.session_state.watchlist_folders.items()}
+    if user.get("is_guest", True):
+        st.session_state.guest_watchlists = folders_copy
+        return
+    uname = user.get("username", "")
+    accounts = st.session_state.user_accounts
+    if uname in accounts:
+        accounts[uname]["watchlists"] = folders_copy
+        _save_user_store(accounts)
+
+
+def _switch_active_user(username: str, display_name: str, is_guest: bool) -> None:
+    """Switches active user session and swaps saved Watchlist Folders cleanly."""
+    _persist_active_user_watchlists()
+    st.session_state.current_user = {
+        "username": username,
+        "display_name": display_name,
+        "is_guest": is_guest,
+    }
+    if is_guest:
+        restored = st.session_state.get("guest_watchlists") or _default_watchlists()
+    else:
+        acct = st.session_state.user_accounts.get(username, {})
+        restored = acct.get("watchlists") or _default_watchlists()
+    st.session_state.watchlist_folders = {k: list(v) for k, v in restored.items()}
+    folder_names = list(st.session_state.watchlist_folders.keys()) or list(DEFAULT_FOLDERS)
+    st.session_state.save_target_folder_select = folder_names[0]
+    st.session_state.wl_folder_select = folder_names[0]
+
+
+def _register_user(display_name: str, username: str, password: str) -> tuple:
+    """Validates and registers a new user account, carrying guest saves forward."""
+    clean_name = re.sub(r"\s+", " ", (display_name or "").strip())
+    clean_user = (username or "").strip().lower()
+    if len(clean_name) < 2:
+        return False, "Enter a display name (at least 2 characters)."
+    if not re.fullmatch(r"[a-z0-9_]{3,24}", clean_user) or clean_user == "guest":
+        return False, "Username must be 3–24 letters, numbers, or underscores."
+    if len(password or "") < 4:
+        return False, "Password must be at least 4 characters."
+    if clean_user in st.session_state.user_accounts:
+        return False, "That username is already registered. Please sign in."
+
+    salt, digest = _hash_password(password)
+    initial_folders = {k: list(v) for k, v in st.session_state.watchlist_folders.items()}
+    st.session_state.user_accounts[clean_user] = {
+        "display_name": clean_name,
+        "salt": salt,
+        "password_hash": digest,
+        "watchlists": initial_folders,
+    }
+    _save_user_store(st.session_state.user_accounts)
+    _switch_active_user(clean_user, clean_name, is_guest=False)
+    return True, f"Welcome, {clean_name}!"
+
+
+def _authenticate_user(username: str, password: str) -> tuple:
+    """Authenticates an existing user with constant-time digest comparison."""
+    clean_user = (username or "").strip().lower()
+    acct = st.session_state.user_accounts.get(clean_user)
+    if not acct:
+        return False, "Invalid username or password."
+    _, check_digest = _hash_password(password or "", salt=acct.get("salt", ""))
+    if not hmac.compare_digest(check_digest, acct.get("password_hash", "")):
+        return False, "Invalid username or password."
+    display_name = acct.get("display_name") or clean_user
+    _switch_active_user(clean_user, display_name, is_guest=False)
+    return True, f"Signed in as {display_name}."
+
+
 if "selected_talk" not in st.session_state:
     st.session_state.selected_talk = "Do schools kill creativity?"
+if "user_accounts" not in st.session_state:
+    st.session_state.user_accounts = _load_user_store()
+if "current_user" not in st.session_state:
+    st.session_state.current_user = {"username": "guest", "display_name": "Guest", "is_guest": True}
 if "watchlist_folders" not in st.session_state:
-    st.session_state.watchlist_folders = {name: [] for name in DEFAULT_FOLDERS}
+    st.session_state.watchlist_folders = _default_watchlists()
+if "guest_watchlists" not in st.session_state:
+    st.session_state.guest_watchlists = _default_watchlists()
+if "auth_feedback" not in st.session_state:
+    st.session_state.auth_feedback = None
 if "save_target_folder_select" not in st.session_state:
     st.session_state.save_target_folder_select = "Watch Later"
 if "wl_folder_select" not in st.session_state:
@@ -1192,6 +1380,7 @@ def _create_folder_cb():
         st.session_state.wl_folder_select = raw
         st.session_state.save_target_folder_select = raw
         st.session_state.new_folder_input = ""
+        _persist_active_user_watchlists()
 
 
 # ==============================================================================
@@ -1250,6 +1439,65 @@ with st.sidebar:
         options=["Best Match", "Most Viewed", "Shortest First"],
         index=0
     )
+
+    active_user = st.session_state.current_user
+    is_guest = active_user.get("is_guest", True)
+    display_name = str(active_user.get("display_name") or "Guest")
+    avatar_char = html.escape(display_name[0].upper()) if display_name else "G"
+    avatar_bg = "#4B5563" if is_guest else "#E62B1E"
+    pill_bg = "#F3F4F6" if is_guest else "#DCFCE7"
+    pill_fg = "#374151" if is_guest else "#166534"
+    pill_txt = "GUEST" if is_guest else "MEMBER"
+    role_sub = "Temporary session" if is_guest else f"@{active_user.get('username', '')}"
+
+    st.html(f"""
+        <div class="sidebar-account-anchor">
+            <div class="sidebar-user-card">
+                <div class="sidebar-user-left">
+                    <div class="sidebar-user-avatar" style="background:{avatar_bg}; color:#FFFFFF;">{avatar_char}</div>
+                    <div style="min-width:0;">
+                        <div class="sidebar-user-name">{html.escape(display_name)}</div>
+                        <div class="sidebar-user-role">{html.escape(role_sub)}</div>
+                    </div>
+                </div>
+                <div class="sidebar-user-pill" style="background:{pill_bg}; color:{pill_fg};">{pill_txt}</div>
+            </div>
+        </div>
+    """)
+
+    if st.session_state.get("auth_feedback"):
+        ok_msg, msg_text = st.session_state.auth_feedback
+        if ok_msg:
+            st.success(msg_text)
+        else:
+            st.error(msg_text)
+        st.session_state.auth_feedback = None
+
+    if is_guest:
+        with st.expander("Login / Sign Up", expanded=False):
+            tab_login, tab_signup = st.tabs(["Login", "Sign Up"])
+            with tab_login:
+                with st.form("sidebar_login_form", clear_on_submit=False):
+                    login_user = st.text_input("Username", placeholder="e.g. shaheed", key="login_user_input")
+                    login_pass = st.text_input("Password", type="password", placeholder="Enter password", key="login_pass_input")
+                    if st.form_submit_button("Sign In", width="stretch"):
+                        ok, msg = _authenticate_user(login_user, login_pass)
+                        st.session_state.auth_feedback = (ok, msg)
+                        st.rerun()
+            with tab_signup:
+                with st.form("sidebar_signup_form", clear_on_submit=False):
+                    reg_name = st.text_input("Full Name", placeholder="e.g. Shaheed Shaik", key="reg_name_input")
+                    reg_user = st.text_input("Username", placeholder="3–24 chars (a-z, 0-9, _)", key="reg_user_input")
+                    reg_pass = st.text_input("Password", type="password", placeholder="Min 4 characters", key="reg_pass_input")
+                    if st.form_submit_button("Create Account", width="stretch"):
+                        ok, msg = _register_user(reg_name, reg_user, reg_pass)
+                        st.session_state.auth_feedback = (ok, msg)
+                        st.rerun()
+    else:
+        if st.button("Sign Out", key="sidebar_signout_btn", width="stretch"):
+            _switch_active_user("guest", "Guest", is_guest=True)
+            st.session_state.auth_feedback = (True, "Switched back to Guest mode.")
+            st.rerun()
 
     st.html("""
         <div class="sidebar-footer">
@@ -1388,6 +1636,7 @@ with tab_home:
                     folder_items.remove(current_title)
                 else:
                     folder_items.append(current_title)
+                _persist_active_user_watchlists()
                 st.rerun()
         with col_pivot:
             if recs:
@@ -1562,6 +1811,7 @@ with tab_watchlist:
             )
             if rem_title != "Remove a talk..." and rem_title in saved_titles:
                 saved_titles.remove(rem_title)
+                _persist_active_user_watchlists()
                 st.rerun()
         with col_exp:
             export_df = pd.DataFrame(saved_items)[["title", "main_speaker", "duration_minutes", "views", "url"]]
@@ -1576,12 +1826,14 @@ with tab_watchlist:
         with col_clr:
             if st.button("Clear Folder", width="stretch"):
                 st.session_state.watchlist_folders[active_folder] = []
+                _persist_active_user_watchlists()
                 st.rerun()
         with col_del:
             is_custom = active_folder not in DEFAULT_FOLDERS
             if is_custom and st.button("Delete Folder", width="stretch"):
                 del st.session_state.watchlist_folders[active_folder]
                 st.session_state.wl_folder_select = DEFAULT_FOLDERS[0]
+                _persist_active_user_watchlists()
                 st.rerun()
 
         render_talk_cards_grid(saved_items, score_label=active_folder)
@@ -1591,4 +1843,5 @@ with tab_watchlist:
             if st.button("Delete Empty Custom Folder", width="content"):
                 del st.session_state.watchlist_folders[active_folder]
                 st.session_state.wl_folder_select = DEFAULT_FOLDERS[0]
+                _persist_active_user_watchlists()
                 st.rerun()

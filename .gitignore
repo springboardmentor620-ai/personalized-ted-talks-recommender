@@ -25,6 +25,7 @@ data/processed/*.csv
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 !data/processed/app_catalog.csv
+data/processed/user_accounts.json
 models/*.pkl
 models/*.npz
 !models/.gitkeep

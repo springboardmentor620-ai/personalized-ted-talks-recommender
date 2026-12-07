@@ -181,6 +181,57 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertLess(elapsed, 3.0, f"Expected cached rerun < 3.0s, took {elapsed:.3f}s")
 
+    def test_11_guest_user_signup_login_and_signout(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmpdir:
+            old_env = os.environ.get("TED_USER_STORE_PATH")
+            os.environ["TED_USER_STORE_PATH"] = os.path.join(tmpdir, "users.json")
+            try:
+                at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+                self.assertFalse(at.exception)
+                self.assertTrue(at.session_state["current_user"]["is_guest"])
+                self.assertEqual(at.session_state["current_user"]["display_name"], "Guest")
+
+                # Sign up a new user via sidebar Sign Up form
+                at.sidebar.text_input(key="reg_name_input").set_value("Shaheed Test")
+                at.sidebar.text_input(key="reg_user_input").set_value("shaheed_qa")
+                at.sidebar.text_input(key="reg_pass_input").set_value("secret99")
+                signup_btn = [b for b in at.sidebar.button if b.label == "Create Account"][0]
+                signup_btn.click().run()
+                self.assertFalse(at.exception)
+                self.assertFalse(at.session_state["current_user"]["is_guest"])
+                self.assertEqual(at.session_state["current_user"]["username"], "shaheed_qa")
+
+                # Save a talk under signed-in member
+                member_talk = at.session_state["selected_talk"]
+                at.button(key="toggle_watchlist_btn").click().run()
+                self.assertIn(member_talk, at.session_state["watchlist_folders"]["Watch Later"])
+
+                # Sign out back to Guest and verify Guest list stays clean
+                at.sidebar.button(key="sidebar_signout_btn").click().run()
+                self.assertFalse(at.exception)
+                self.assertTrue(at.session_state["current_user"]["is_guest"])
+                self.assertNotIn(member_talk, at.session_state["watchlist_folders"]["Watch Later"])
+
+                # Log back in with wrong password (error), then valid password (restores saved talk)
+                at.sidebar.text_input(key="login_user_input").set_value("shaheed_qa")
+                at.sidebar.text_input(key="login_pass_input").set_value("wrongpw")
+                signin_btn = [b for b in at.sidebar.button if b.label == "Sign In"][0]
+                signin_btn.click().run()
+                self.assertTrue(at.session_state["current_user"]["is_guest"])
+
+                at.sidebar.text_input(key="login_user_input").set_value("shaheed_qa")
+                at.sidebar.text_input(key="login_pass_input").set_value("secret99")
+                signin_btn = [b for b in at.sidebar.button if b.label == "Sign In"][0]
+                signin_btn.click().run()
+                self.assertFalse(at.session_state["current_user"]["is_guest"])
+                self.assertIn(member_talk, at.session_state["watchlist_folders"]["Watch Later"])
+            finally:
+                if old_env is None:
+                    os.environ.pop("TED_USER_STORE_PATH", None)
+                else:
+                    os.environ["TED_USER_STORE_PATH"] = old_env
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
