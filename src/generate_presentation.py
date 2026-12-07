@@ -1,5 +1,5 @@
 """
-TED Talks Discovery — Executive 8-Slide Presentation & Diagram Generator
+Personalized TED Talks Recommendation System Using Machine Learning — Executive 8-Slide Presentation
 Infosys Springboard Internship Program
 Developer: Shaheed Shaik
 """
@@ -374,8 +374,8 @@ def add_slide_chrome(slide, eyebrow, title, slide_num, total_slides=8):
     # Footer bar
     add_rect(slide, 0.55, 7.05, 12.23, 0.012, fill_color=BORDER_GRAY)
     add_textbox(
-        slide, 0.55, 7.12, 8.5, 0.25,
-        text="TED Talks Discovery  |  Infosys Springboard Internship  |  Developer: Shaheed Shaik",
+        slide, 0.55, 7.12, 9.6, 0.25,
+        text="Personalized TED Talks Recommendation System Using ML  |  Infosys Springboard  |  Shaheed Shaik",
         font_size=9.5, color=SLATE_MUTED
     )
     add_textbox(
@@ -397,37 +397,37 @@ def build_slide_1(prs):
 
     # Top Program Main Heading: Infosys Springboard
     add_textbox(
-        slide, 0.85, 0.62, 11.4, 0.72,
+        slide, 0.85, 0.56, 11.4, 0.70,
         text="Infosys Springboard",
         font_size=36, bold=True, color=WHITE
     )
     add_textbox(
-        slide, 0.85, 1.32, 6.5, 0.30,
+        slide, 0.85, 1.24, 6.5, 0.30,
         text="INTERNSHIP PROGRAM  •  PROJECT SHOWCASE",
         font_size=11.5, bold=True, color=TED_RED
     )
-    add_rect(slide, 0.85, 1.68, 11.6, 0.02, fill_color=RGBColor(0x37, 0x41, 0x51))
+    add_rect(slide, 0.85, 1.58, 11.6, 0.02, fill_color=RGBColor(0x37, 0x41, 0x51))
 
-    # Project Heading Row: [TED] + TED Talks Discovery
-    add_rect(slide, 0.85, 1.98, 1.05, 0.56, fill_color=TED_RED, rounded=True)
+    # Project Heading Row: [TED] + Full Official Project Title
+    add_rect(slide, 0.85, 1.92, 1.05, 0.56, fill_color=TED_RED, rounded=True)
     add_textbox(
-        slide, 0.85, 1.98, 1.05, 0.56,
+        slide, 0.85, 1.92, 1.05, 0.56,
         text="TED", font_size=21, bold=True, color=WHITE,
         align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE
     )
     add_textbox(
-        slide, 2.08, 1.92, 10.2, 0.68,
-        text="TED Talks Discovery",
-        font_size=38, bold=True, color=WHITE
+        slide, 2.08, 1.80, 10.35, 1.02,
+        text="Personalized TED Talks Recommendation\nSystem Using Machine Learning",
+        font_size=28, bold=True, color=WHITE, line_spacing=1.18
     )
     add_textbox(
-        slide, 0.85, 2.74, 11.4, 0.88,
-        text="Personalized Discovery Engine & Editorial Web Application combining\nNLP Content Filtering, Collaborative SVD, and Live Audience Mood Curation.",
-        font_size=16.5, color=RGBColor(0xD1, 0xD5, 0xDB), line_spacing=1.35
+        slide, 0.85, 2.94, 11.4, 0.82,
+        text="Hybrid NLP Content Filtering, Collaborative SVD, and Live Audience Mood Curation\npackaged into an Interactive Editorial Web Application.",
+        font_size=15.5, color=RGBColor(0xD1, 0xD5, 0xDB), line_spacing=1.35
     )
 
     # Subtle red horizontal rule
-    add_rect(slide, 0.85, 3.88, 2.4, 0.05, fill_color=TED_RED)
+    add_rect(slide, 0.85, 3.92, 2.4, 0.05, fill_color=TED_RED)
 
     # 4 KPI Stat Cards along middle-bottom
     kpis = [
@@ -785,7 +785,7 @@ def build_slide_8(prs):
     )
     add_textbox(
         slide, 0.90, 6.04, 11.6, 0.72,
-        text="TED Talks Discovery unifies sparse NLP representations, latent collaborative filtering, and an uncluttered editorial web UI—turning 2,550 archival talks into an intuitive, production-ready knowledge discovery platform.",
+        text="The Personalized TED Talks Recommendation System Using Machine Learning unifies sparse NLP representations, latent collaborative filtering, and an interactive web UI—turning 2,550 archival talks into a production-ready discovery platform.",
         font_size=13.5, color=WHITE, line_spacing=1.3
     )
 
