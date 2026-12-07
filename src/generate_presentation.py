@@ -1,6 +1,6 @@
 """
 TED Talks Discovery — Executive 8-Slide Presentation & Diagram Generator
-Infosys Springboard AI/ML Internship Program
+Infosys Springboard Internship Program
 Developer: Shaheed Shaik
 """
 
@@ -395,33 +395,39 @@ def build_slide_1(prs):
     # Left vertical TED Red accent stripe
     add_rect(slide, 0, 0, 0.22, 7.5, fill_color=TED_RED)
 
-    # TED Brand Badge
-    add_rect(slide, 0.85, 1.05, 1.05, 0.52, fill_color=TED_RED, rounded=True)
+    # Top Program Main Heading: Infosys Springboard
     add_textbox(
-        slide, 0.85, 1.05, 1.05, 0.52,
+        slide, 0.85, 0.62, 11.4, 0.72,
+        text="Infosys Springboard",
+        font_size=36, bold=True, color=WHITE
+    )
+    add_textbox(
+        slide, 0.85, 1.32, 6.5, 0.30,
+        text="INTERNSHIP PROGRAM  •  PROJECT SHOWCASE",
+        font_size=11.5, bold=True, color=TED_RED
+    )
+    add_rect(slide, 0.85, 1.68, 11.6, 0.02, fill_color=RGBColor(0x37, 0x41, 0x51))
+
+    # Project Heading Row: [TED] + TED Talks Discovery
+    add_rect(slide, 0.85, 1.98, 1.05, 0.56, fill_color=TED_RED, rounded=True)
+    add_textbox(
+        slide, 0.85, 1.98, 1.05, 0.56,
         text="TED", font_size=21, bold=True, color=WHITE,
         align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE
     )
     add_textbox(
-        slide, 2.08, 1.13, 6.5, 0.36,
-        text="PERSONALIZED DISCOVERY ENGINE",
-        font_size=13, bold=True, color=RGBColor(0xD1, 0xD5, 0xDB)
-    )
-
-    # Hero Headline
-    add_textbox(
-        slide, 0.85, 1.85, 11.4, 0.95,
+        slide, 2.08, 1.92, 10.2, 0.68,
         text="TED Talks Discovery",
-        font_size=46, bold=True, color=WHITE
+        font_size=38, bold=True, color=WHITE
     )
     add_textbox(
-        slide, 0.85, 2.86, 11.4, 0.90,
-        text="A Hybrid Machine Learning Recommendation Engine & Editorial Web Application\ncombining NLP Content Filtering, Collaborative SVD, and Audience Mood Curation.",
+        slide, 0.85, 2.74, 11.4, 0.88,
+        text="Personalized Discovery Engine & Editorial Web Application combining\nNLP Content Filtering, Collaborative SVD, and Live Audience Mood Curation.",
         font_size=16.5, color=RGBColor(0xD1, 0xD5, 0xDB), line_spacing=1.35
     )
 
     # Subtle red horizontal rule
-    add_rect(slide, 0.85, 3.98, 2.4, 0.05, fill_color=TED_RED)
+    add_rect(slide, 0.85, 3.88, 2.4, 0.05, fill_color=TED_RED)
 
     # 4 KPI Stat Cards along middle-bottom
     kpis = [
@@ -446,7 +452,7 @@ def build_slide_1(prs):
              line_color=RGBColor(0x37, 0x41, 0x51), line_width=1.0, rounded=True)
     add_textbox(
         slide, 1.10, 6.32, 6.0, 0.54,
-        text="Developer: Shaheed Shaik\nInfosys Springboard AI/ML Internship Program",
+        text="Developer: Shaheed Shaik\nInfosys Springboard Internship Program",
         font_size=12.5, bold=True, color=WHITE, line_spacing=1.3
     )
     add_textbox(
