@@ -1213,7 +1213,7 @@ footer, #MainMenu {
 
 .hero {
     position: relative;
-    min-height: 300px;
+    min-height: 320px;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -1232,8 +1232,8 @@ footer, #MainMenu {
     background-repeat: no-repeat;
 
     border: 1px solid #351010;
-    border-radius: 14px;
-    padding: 42px 48px;
+    border-radius: 18px;
+    padding: 48px 56px;
     margin: 18px 0 24px;
 
     animation: fadeIn 0.8s ease;
@@ -1242,7 +1242,7 @@ footer, #MainMenu {
 .hero-content {
     position: relative;
     z-index: 2;
-    max-width: 750px;
+    max-width: 780px;
 }
 
 .hero-label {
@@ -1292,7 +1292,7 @@ footer, #MainMenu {
 .talk-card-unified {
     display: flex;
     flex-direction: column;
-    height: 430px;
+    height: 400px;
     padding: 0;
     overflow: hidden;
     box-sizing: border-box;
@@ -1302,9 +1302,9 @@ footer, #MainMenu {
     display: block;
     width: 100% !important;
     max-width: none !important;
-    height: 180px;
-    min-height: 180px;
-    object-fit: contain;
+    height: 170px;
+    min-height: 170px;
+    object-fit: cover;
 object-position: center center;
 background: #111111;
     align-self: stretch;
@@ -2272,7 +2272,7 @@ if selected_page == "Home":
 
     # RECOMMENDED FOR YOU
     st.markdown(
-        "<h2 class='section-title'>Recommended for You</h2>",
+        "<h2 class='section-title'>Picked for Your Interests</h2>",
         unsafe_allow_html=True,
     )
 
