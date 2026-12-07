@@ -28,8 +28,8 @@ def generate_deployment_report():
     # Encode available figures and screenshots
     img_f11 = image_to_base64("docs/figures/11_evaluation_metrics_comparison.png")
     img_f14 = image_to_base64("docs/figures/14_model_tradeoff_radar.png")
-    img_app1 = image_to_base64("docs/figures/15_app_recommendations_ui.png")
-    img_app2 = image_to_base64("docs/figures/16_app_sidebar_controls.png")
+    img_app1 = image_to_base64("docs/figures/15_app_home_ui.png")
+    img_app2 = image_to_base64("docs/figures/16_app_categories_ui.png")
 
     # Fallback to evaluation figures if app screenshots not yet placed
     img_display_1 = img_app1 if img_app1 else img_f14
@@ -246,7 +246,7 @@ def generate_deployment_report():
 
 <div class="figure-container">
     <img src="IMG_DISPLAY_1_PLACEHOLDER" alt="Application Interface / Recommendation Visual" style="max-height: 230px;">
-    <div class="figure-caption">Figure: Streamlit Web Application Interface displaying Hybrid Recommendations with Match Scores and Explainability Badges.</div>
+    <div class="figure-caption">Figure: Live Home Interface displaying Featured Spotlight, Hybrid Recommendations, Sidebar Controls, and 16:9 TED CDN Cards.</div>
 </div>
 
 <h2>4. Local Execution & Deployment Guide</h2>
@@ -265,7 +265,7 @@ def generate_deployment_report():
 
 <div class="figure-container">
     <img src="IMG_DISPLAY_2_PLACEHOLDER" alt="Evaluation Dashboard in App" style="max-height: 200px;">
-    <div class="figure-caption">Figure: Embedded Model Evaluation Benchmark embedded inside app.py under the Model Insights tab.</div>
+    <div class="figure-caption">Figure: Live Categories &amp; Multi-Topic Explorer showing 8 Curated Categories and 416 Interactive Topic Tags.</div>
 </div>
 
 <h2>5. Milestone 4 Verification Checklist (Evaluation Rubric Compliance)</h2>
