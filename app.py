@@ -151,9 +151,9 @@ def inject_design_system():
         max-width: 1220px !important;
     }
 
-    /* Sidebar Styling (Organized Grouped Controls) */
+    /* Sidebar Styling (Clean Editorial Rhythm, Zero Nested Boxes) */
     [data-testid="stSidebar"] {
-        background-color: var(--bg-sidebar) !important;
+        background-color: var(--bg-surface) !important;
         border-right: 1px solid var(--border-hairline) !important;
         overscroll-behavior: contain !important;
         scrollbar-gutter: stable !important;
@@ -162,20 +162,7 @@ def inject_design_system():
         display: flex !important;
         flex-direction: column !important;
         min-height: calc(100dvh - 3rem) !important;
-        padding: 0.75rem 0.9rem 1.25rem 0.9rem !important;
-        gap: 0.35rem !important;
-    }
-    [data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: var(--bg-surface) !important;
-        border: 1px solid var(--border-hairline) !important;
-        border-radius: 12px !important;
-        padding: 0.75rem 0.85rem !important;
-        box-shadow: var(--shadow-sm) !important;
-        margin-bottom: 0.35rem !important;
-        transition: border-color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out) !important;
-    }
-    [data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"]:hover {
-        border-color: var(--border-control) !important;
+        padding-bottom: 1.25rem !important;
     }
     [data-testid="stSidebar"] label,
     [data-testid="stSidebar"] p,
@@ -185,35 +172,32 @@ def inject_design_system():
     div[role="radiogroup"] label span {
         color: var(--ink-primary) !important;
         font-weight: 500 !important;
-        font-size: 0.85rem !important;
+        font-size: 0.87rem !important;
     }
     .sidebar-brand {
         display: flex;
         align-items: center;
         gap: 0.65rem;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-hairline);
-        border-radius: 12px;
-        padding: 0.65rem 0.8rem;
-        margin-bottom: 0.45rem;
-        box-shadow: var(--shadow-sm);
+        padding-bottom: 0.9rem;
+        margin-bottom: 0.85rem;
+        border-bottom: 1px solid var(--border-hairline);
     }
     .sidebar-brand-badge {
         background: var(--ted-red);
         color: #FFFFFF;
         font-family: 'Plus Jakarta Sans', sans-serif;
         font-weight: 800;
-        font-size: 0.96rem;
-        padding: 0.2rem 0.55rem;
+        font-size: 0.98rem;
+        padding: 0.18rem 0.55rem;
         border-radius: 6px;
         letter-spacing: -0.04em;
     }
     .sidebar-brand-title {
         font-family: 'Plus Jakarta Sans', sans-serif;
-        font-size: 0.92rem;
+        font-size: 0.96rem;
         font-weight: 700;
         color: var(--ink-primary);
-        line-height: 1.15;
+        line-height: 1.2;
     }
     .sidebar-brand-sub {
         font-size: 0.72rem;
@@ -221,23 +205,20 @@ def inject_design_system():
         margin-top: 1px;
     }
     .sidebar-section-label {
-        font-size: 0.72rem;
-        font-weight: 800;
-        color: var(--ted-red-text);
+        font-size: 0.71rem;
+        font-weight: 700;
+        color: var(--ink-muted);
         text-transform: uppercase;
         letter-spacing: 0.07em;
-        margin: 0 0 0.45rem 0;
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
+        margin: 0.15rem 0 0.45rem 0;
     }
     .mix-track {
         width: 100%;
-        height: 6px;
+        height: 5px;
         background: #E2E8F0;
         border-radius: 999px;
         overflow: clip;
-        margin: 0.35rem 0 0.4rem 0;
+        margin: 0.3rem 0 0.35rem 0;
     }
     .mix-fill {
         height: 100%;
@@ -248,7 +229,7 @@ def inject_design_system():
     .mix-labels {
         display: flex;
         justify-content: space-between;
-        font-size: 0.74rem;
+        font-size: 0.75rem;
         color: var(--ink-muted);
         font-variant-numeric: tabular-nums;
     }
@@ -257,19 +238,19 @@ def inject_design_system():
     }
     .sidebar-account-anchor {
         margin-top: auto;
-        padding-top: 0.5rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid var(--border-hairline);
     }
     .sidebar-user-card {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 0.55rem;
-        background: var(--bg-surface);
+        background: var(--bg-canvas);
         border: 1px solid var(--border-hairline);
-        border-radius: 12px;
-        padding: 0.55rem 0.7rem;
+        border-radius: 10px;
+        padding: 0.5rem 0.65rem;
         margin-bottom: 0.45rem;
-        box-shadow: var(--shadow-sm);
     }
     .sidebar-user-left {
         display: flex;
@@ -1575,63 +1556,63 @@ with st.sidebar:
         <div class="sidebar-brand">
             <div class="sidebar-brand-badge">TED</div>
             <div>
-                <div class="sidebar-brand-title">Discovery Controls</div>
-                <div class="sidebar-brand-sub">Tune ranking &amp; filters</div>
+                <div class="sidebar-brand-title">Recommender</div>
+                <div class="sidebar-brand-sub">Match style &amp; filters</div>
             </div>
         </div>
     """)
 
-    with st.container(border=True):
-        st.html("<div class='sidebar-section-label'>Recommendation Engine</div>")
-        strategy = st.radio(
-            "Match Style",
-            options=["Smart Blend (Recommended)", "Topic & Script Match", "Audience Favorites"],
-            index=0,
+    st.html("<div class='sidebar-section-label'>Match Style</div>")
+    strategy = st.radio(
+        "Match Style",
+        options=["Smart Blend (Recommended)", "Topic & Script Match", "Audience Favorites"],
+        index=0,
+        label_visibility="collapsed"
+    )
+
+    alpha_val = 0.70
+    if strategy == "Smart Blend (Recommended)":
+        st.html("<div style='margin-top:8px; font-weight:600; font-size:0.82rem; color:#0F172A;'>Topic vs. Audience Mix</div>")
+        alpha_val = st.slider(
+            "Topic vs. Audience Mix",
+            min_value=0.0,
+            max_value=1.0,
+            value=0.70,
+            step=0.05,
             label_visibility="collapsed"
         )
+        topic_pct = int(alpha_val * 100)
+        aud_pct = int((1.0 - alpha_val) * 100)
+        st.html(f"""
+            <div class="mix-track"><div class="mix-fill" style="width:{topic_pct}%;"></div></div>
+            <div class="mix-labels">
+                <span>Topic: <strong>{topic_pct}%</strong></span>
+                <span>Audience: <strong>{aud_pct}%</strong></span>
+            </div>
+        """)
 
-        alpha_val = 0.70
-        if strategy == "Smart Blend (Recommended)":
-            st.html("<div style='margin-top:8px; font-weight:600; font-size:0.82rem; color:#0F172A;'>Topic vs. Audience Mix</div>")
-            alpha_val = st.slider(
-                "Topic vs. Audience Mix",
-                min_value=0.0,
-                max_value=1.0,
-                value=0.70,
-                step=0.05,
-                label_visibility="collapsed"
-            )
-            topic_pct = int(alpha_val * 100)
-            aud_pct = int((1.0 - alpha_val) * 100)
-            st.html(f"""
-                <div class="mix-track"><div class="mix-fill" style="width:{topic_pct}%;"></div></div>
-                <div class="mix-labels">
-                    <span>Topic: <strong>{topic_pct}%</strong></span>
-                    <span>Audience: <strong>{aud_pct}%</strong></span>
-                </div>
-            """)
+    st.html("<hr style='margin:14px 0; border:none; border-top:1px solid #E2E8F0;'/>")
 
-    with st.container(border=True):
-        st.html("<div class='sidebar-section-label'>Refine &amp; Filter</div>")
-        top_n_count = st.slider("Results shown", min_value=3, max_value=24, value=6, step=3)
+    st.html("<div class='sidebar-section-label'>Refine &amp; Filter</div>")
+    top_n_count = st.slider("Results shown", min_value=3, max_value=24, value=6, step=3)
 
-        vibe_choice = st.selectbox(
-            "Audience mood",
-            options=["All Moods"] + all_vibes,
-            index=0
-        )
+    vibe_choice = st.selectbox(
+        "Audience mood",
+        options=["All Moods"] + all_vibes,
+        index=0
+    )
 
-        duration_choice = st.selectbox(
-            "Talk duration",
-            options=["All Durations", "Quick (< 10 min)", "Standard (10–18 min)", "Deep Dive (> 18 min)"],
-            index=0
-        )
+    duration_choice = st.selectbox(
+        "Talk duration",
+        options=["All Durations", "Quick (< 10 min)", "Standard (10–18 min)", "Deep Dive (> 18 min)"],
+        index=0
+    )
 
-        sort_choice = st.selectbox(
-            "Sort results by",
-            options=["Best Match", "Most Viewed", "Shortest First"],
-            index=0
-        )
+    sort_choice = st.selectbox(
+        "Sort results by",
+        options=["Best Match", "Most Viewed", "Shortest First"],
+        index=0
+    )
 
     active_user = st.session_state.current_user
     is_guest = active_user.get("is_guest", True)
