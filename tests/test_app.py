@@ -65,7 +65,15 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
         cls.cold_start_sec = time.perf_counter() - t0
 
     def _get_talk_grids(self, app_test):
-        return [h.body for h in app_test.get("html") if '<section class="talk-grid">' in h.body]
+        import re
+        from collections import OrderedDict
+        grouped = OrderedDict()
+        for h in app_test.get("html"):
+            if '<article class="talk-card"' in h.body or 'class="card-footer-inline"' in h.body:
+                m = re.search(r'data-grid="([^"]+)"', h.body)
+                key = m.group(1) if m else "default"
+                grouped.setdefault(key, []).append(h.body)
+        return ["".join(chunks) for chunks in grouped.values()]
 
     def test_01_initial_render_and_no_exceptions(self):
         self.assertFalse(self.at.exception, f"App raised exception on load: {self.at.exception}")
@@ -139,11 +147,10 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
         at.button(key="toggle_watchlist_btn").click().run()
         self.assertIn(initial_talk, at.session_state["watchlist_folders"]["AI Study"])
 
-        # Verify quick-save directly from Recommended tab bar (unlocked watchlist feed)
-        rec_saved = at.selectbox(key="rec_wl_save_talk_sel").value
-        at.button(key="rec_wl_save_btn").click().run()
+        # Verify one-click "+ Add to Watch Later" inside the three-dot (⋮) menu directly on a video card
+        at.button(key="dots_wl_home_recs_0").click().run()
         self.assertFalse(at.exception)
-        self.assertIn(rec_saved, at.session_state["watchlist_folders"]["Watch Later"])
+        self.assertGreaterEqual(len(at.session_state["watchlist_folders"]["Watch Later"]), 2)
 
         # Verify direct search+add inside Watchlist Folders tab
         direct_pick = at.selectbox(key="wl_direct_add_talk").value

@@ -630,7 +630,74 @@ def inject_design_system():
         border-radius: 999px;
     }
 
-    /* Calm Editorial Recommendation Cards (Clean Thumbnail + Typographic Hierarchy) */
+    /* Unified Streamlit Card Container with Three-Dot Popover Menu */
+    [class*="st-key-card_box_"] {
+        background: var(--bg-surface) !important;
+        border: 1px solid var(--border-hairline) !important;
+        border-radius: 14px !important;
+        overflow: clip !important;
+        box-shadow: var(--shadow-sm) !important;
+        gap: 0 !important;
+        padding: 0 !important;
+        margin-bottom: 1.15rem !important;
+        transition: transform 0.25s var(--ease-spring), box-shadow 0.24s var(--ease-out), border-color 0.2s ease !important;
+    }
+    [class*="st-key-card_box_"]:hover {
+        transform: translateY(-4px) !important;
+        border-color: var(--border-control) !important;
+        box-shadow: var(--shadow-hover) !important;
+    }
+    [class*="st-key-card_box_"] .talk-card {
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        transform: none !important;
+    }
+    [class*="st-key-card_box_"]:hover .card-media img {
+        transform: scale(1.05);
+    }
+    [class*="st-key-card_box_"]:hover .card-title {
+        color: var(--ted-red-text);
+    }
+    [class*="st-key-card_box_"] [data-testid="stHorizontalBlock"] {
+        padding: 0.42rem 0.85rem 0.58rem 0.95rem !important;
+        border-top: 1px solid #F1F5F9 !important;
+        align-items: center !important;
+        gap: 0.25rem !important;
+    }
+    [class*="st-key-card_box_"] [data-testid="stPopover"] {
+        display: flex !important;
+        justify-content: flex-end !important;
+    }
+    [class*="st-key-card_box_"] button[data-testid="stPopoverButton"] {
+        border: 1px solid transparent !important;
+        background: transparent !important;
+        color: var(--ink-muted) !important;
+        border-radius: 999px !important;
+        min-height: 1.85rem !important;
+        padding: 0.1rem 0.52rem !important;
+        font-weight: 800 !important;
+        font-size: 1.08rem !important;
+        line-height: 1 !important;
+        box-shadow: none !important;
+    }
+    [class*="st-key-card_box_"] button[data-testid="stPopoverButton"]:hover {
+        background: var(--bg-muted) !important;
+        color: var(--ink-primary) !important;
+        border-color: var(--border-hairline) !important;
+    }
+    [class*="st-key-card_box_"] button[data-testid="stPopoverButton"] svg {
+        display: none !important;
+    }
+    .card-footer-inline {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.55rem;
+        font-size: 0.76rem;
+        min-width: 0;
+    }
     .talk-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
@@ -723,6 +790,7 @@ def inject_design_system():
         color: var(--ink-primary);
         line-height: 1.35;
         margin: 0.25rem 0 0.25rem 0;
+        min-height: 2.7rem;
         text-wrap: balance;
         display: -webkit-box;
         -webkit-line-clamp: 2;
@@ -747,6 +815,7 @@ def inject_design_system():
         color: var(--ink-secondary);
         font-size: 0.83rem;
         line-height: 1.5;
+        min-height: 2.48rem;
         margin: 0;
         text-wrap: pretty;
         display: -webkit-box;
@@ -1279,65 +1348,136 @@ def render_featured_hero(query_talk: dict):
     st.html(hero_html)
 
 
-def render_talk_cards_grid(recs: list, score_label: str = "Match", empty_msg: str = "No talks match the active filters."):
-    """Renders calm, high-contrast editorial video cards cleanly via st.html."""
+def render_talk_cards_grid(
+    recs: list,
+    score_label: str = "Match",
+    empty_msg: str = "No talks match the active filters.",
+    grid_key: str = "grid",
+    active_folder: str = None,
+):
+    """Renders 3-column TED talk cards with an inline three-dot Watch Later menu."""
     if not recs:
         st.info(empty_msg)
         return
 
-    cards = []
-    for idx, item in enumerate(recs):
-        title_safe = html.escape(str(item["title"]))
-        speaker_safe = html.escape(str(item["main_speaker"]))
-        desc_safe = html.escape(str(item["description"]))
-        views_str = format_views(int(item["views"]))
-        dur_clock = format_duration_clock(item.get("duration", 0), is_seconds=True)
-        url_safe = html.escape(str(item["url"]))
-        thumb_url = str(item.get("thumbnail_url", "") or "").strip()
-        vibe_safe = html.escape(str(item.get("primary_vibe", "Inspiring")))
+    folder_names = list(st.session_state.watchlist_folders.keys()) or list(DEFAULT_FOLDERS)
+    other_folders = [f for f in folder_names if f != "Watch Later"]
+    wl_list = st.session_state.watchlist_folders.setdefault("Watch Later", [])
 
-        tags_raw = parse_tags_list(item["tags"])
-        score_text = f'{item["match_score"]:.0f}% {html.escape(score_label)}' if "match_score" in item else "Saved"
-        reason_safe = html.escape(str(item.get("reason_text", "Recommended talk")))
+    for row_start in range(0, len(recs), 3):
+        cols = st.columns(3, gap="medium")
+        for c_i in range(3):
+            idx = row_start + c_i
+            if idx >= len(recs):
+                continue
+            item = recs[idx]
+            raw_title = str(item["title"])
+            title_safe = html.escape(raw_title)
+            speaker_safe = html.escape(str(item["main_speaker"]))
+            desc_safe = html.escape(str(item["description"]))
+            views_str = format_views(int(item["views"]))
+            dur_clock = format_duration_clock(item.get("duration", 0), is_seconds=True)
+            url_safe = html.escape(str(item["url"]))
+            thumb_url = str(item.get("thumbnail_url", "") or "").strip()
+            vibe_safe = html.escape(str(item.get("primary_vibe", "Inspiring")))
 
-        if thumb_url:
-            media_inner = f'<img src="{html.escape(thumb_url)}" alt="{title_safe}" loading="lazy">'
-        else:
-            fallback_tag = html.escape(str(tags_raw[0])) if tags_raw else "TED Talk"
-            media_inner = f'<span class="card-fallback-label">{fallback_tag}</span>'
+            tags_raw = parse_tags_list(item["tags"])
+            score_text = f'{item["match_score"]:.0f}% {html.escape(score_label)}' if "match_score" in item else "Saved"
+            reason_safe = html.escape(str(item.get("reason_text", "Recommended talk")))
 
-        card_html = (
-            f'<article class="talk-card" style="--card-idx: {idx};">'
-            f'<a class="card-media" href="{url_safe}" target="_blank" rel="noopener noreferrer">'
-            f'{media_inner}'
-            f'<span class="dur-overlay">{dur_clock}</span>'
-            f'</a>'
-            f'<div class="card-body">'
-            f'<div>'
-            f'<div class="card-eyebrow">'
-            f'<span class="match-text">{score_text}</span>'
-            f'<span class="vibe-text">{vibe_safe}</span>'
-            f'</div>'
-            f'<a class="card-title-link" href="{url_safe}" target="_blank" rel="noopener noreferrer">'
-            f'<h3 class="card-title">{title_safe}</h3>'
-            f'</a>'
-            f'<div class="card-byline">'
-            f'<span>{speaker_safe}</span>'
-            f'<span>{views_str} views</span>'
-            f'</div>'
-            f'</div>'
-            f'<p class="card-summary">{desc_safe}</p>'
-            f'<div class="card-footer">'
-            f'<span class="card-reason">{reason_safe}</span>'
-            f'<a class="card-watch-link" href="{url_safe}" target="_blank" rel="noopener noreferrer">'
-            f'Watch {SVG_ARROW_UP_RIGHT}</a>'
-            f'</div>'
-            f'</div>'
-            f'</article>'
-        )
-        cards.append(card_html)
+            if thumb_url:
+                media_inner = f'<img src="{html.escape(thumb_url)}" alt="{title_safe}" loading="lazy">'
+            else:
+                fallback_tag = html.escape(str(tags_raw[0])) if tags_raw else "TED Talk"
+                media_inner = f'<span class="card-fallback-label">{fallback_tag}</span>'
 
-    st.html(f'<section class="talk-grid">{"".join(cards)}</section>')
+            with cols[c_i]:
+                with st.container(key=f"card_box_{grid_key}_{idx}"):
+                    card_html = (
+                        f'<article class="talk-card" data-grid="{html.escape(grid_key)}" style="--card-idx: {idx};">'
+                        f'<a class="card-media" href="{url_safe}" target="_blank" rel="noopener noreferrer">'
+                        f'{media_inner}'
+                        f'<span class="dur-overlay">{dur_clock}</span>'
+                        f'</a>'
+                        f'<div class="card-body">'
+                        f'<div>'
+                        f'<div class="card-eyebrow">'
+                        f'<span class="match-text">{score_text}</span>'
+                        f'<span class="vibe-text">{vibe_safe}</span>'
+                        f'</div>'
+                        f'<a class="card-title-link" href="{url_safe}" target="_blank" rel="noopener noreferrer">'
+                        f'<h3 class="card-title">{title_safe}</h3>'
+                        f'</a>'
+                        f'<div class="card-byline">'
+                        f'<span>{speaker_safe}</span>'
+                        f'<span>{views_str} views</span>'
+                        f'</div>'
+                        f'</div>'
+                        f'<p class="card-summary">{desc_safe}</p>'
+                        f'</div>'
+                        f'</article>'
+                    )
+                    st.html(card_html)
+
+                    col_ft_info, col_ft_dots = st.columns([3.8, 0.9], vertical_alignment="center")
+                    with col_ft_info:
+                        st.html(
+                            f'<div class="card-footer-inline" data-grid="{html.escape(grid_key)}">'
+                            f'<span class="card-reason" title="{reason_safe}">{reason_safe}</span>'
+                            f'<a class="card-watch-link" href="{url_safe}" target="_blank" rel="noopener noreferrer">'
+                            f'Watch {SVG_ARROW_UP_RIGHT}</a>'
+                            f'</div>'
+                        )
+                    with col_ft_dots:
+                        with st.popover("⋮", key=f"dots_{grid_key}_{idx}", help="Add to Watch Later or explore"):
+                            st.markdown(f"**{raw_title}**")
+                            in_wl = raw_title in wl_list
+                            wl_btn_label = "Saved in Watch Later (Remove)" if in_wl else "+ Add to Watch Later"
+                            if st.button(
+                                wl_btn_label,
+                                key=f"dots_wl_{grid_key}_{idx}",
+                                type="secondary" if in_wl else "primary",
+                                width="stretch",
+                            ):
+                                if in_wl:
+                                    wl_list.remove(raw_title)
+                                else:
+                                    wl_list.append(raw_title)
+                                _persist_active_user_watchlists()
+                                st.rerun()
+
+                            if other_folders:
+                                target_other = st.selectbox(
+                                    "Other folder",
+                                    options=other_folders,
+                                    key=f"dots_fld_{grid_key}_{idx}",
+                                    label_visibility="collapsed",
+                                )
+                                other_items = st.session_state.watchlist_folders[target_other]
+                                in_other = raw_title in other_items
+                                other_lbl = f"Saved in {target_other}" if in_other else f"+ Save to {target_other}"
+                                if st.button(other_lbl, key=f"dots_save_{grid_key}_{idx}", width="stretch"):
+                                    if in_other:
+                                        other_items.remove(raw_title)
+                                    else:
+                                        other_items.append(raw_title)
+                                    _persist_active_user_watchlists()
+                                    st.rerun()
+
+                            if active_folder and active_folder != "Watch Later":
+                                cur_folder_list = st.session_state.watchlist_folders.get(active_folder, [])
+                                if raw_title in cur_folder_list and st.button(
+                                    f"Remove from {active_folder}",
+                                    key=f"dots_rem_{grid_key}_{idx}",
+                                    width="stretch",
+                                ):
+                                    cur_folder_list.remove(raw_title)
+                                    _persist_active_user_watchlists()
+                                    st.rerun()
+
+                            if st.button("Set as Featured Talk", key=f"dots_exp_{grid_key}_{idx}", width="stretch"):
+                                _select_talk_cb(raw_title)
+                                st.rerun()
 
 
 # ==============================================================================
@@ -1590,49 +1730,6 @@ def _create_folder_cb():
         st.session_state.save_target_folder_select = raw
         st.session_state.new_folder_input = ""
         _persist_active_user_watchlists()
-
-
-def render_quick_save_bar(talks: list, key_prefix: str):
-    """Renders a compact one-line bar to save any shown talk into a Watchlist Folder."""
-    titles = []
-    seen = set()
-    for t in talks:
-        title = str(t.get("title", "") or "").strip()
-        if title and title not in seen:
-            titles.append(title)
-            seen.add(title)
-    if not titles:
-        return
-
-    folder_names = list(st.session_state.watchlist_folders.keys()) or list(DEFAULT_FOLDERS)
-    c_talk, c_fold, c_btn = st.columns([2.7, 1.4, 1.0])
-    with c_talk:
-        chosen_talk = st.selectbox(
-            "Select talk to save",
-            options=titles,
-            index=0,
-            label_visibility="collapsed",
-            key=f"{key_prefix}_save_talk_sel",
-        )
-    with c_fold:
-        chosen_folder = st.selectbox(
-            "Select folder",
-            options=folder_names,
-            index=0,
-            label_visibility="collapsed",
-            key=f"{key_prefix}_save_folder_sel",
-        )
-    with c_btn:
-        folder_items = st.session_state.watchlist_folders[chosen_folder]
-        already_saved = chosen_talk in folder_items
-        lbl = "Saved" if already_saved else "+ Save Talk"
-        if st.button(lbl, key=f"{key_prefix}_save_btn", width="stretch"):
-            if already_saved:
-                folder_items.remove(chosen_talk)
-            else:
-                folder_items.append(chosen_talk)
-            _persist_active_user_watchlists()
-            st.rerun()
 
 
 # ==============================================================================
@@ -2189,7 +2286,8 @@ with tab_home:
         render_talk_cards_grid(
             recs,
             score_label="Match",
-            empty_msg="No recommendations match the active sidebar filters. Try resetting Mood or Duration."
+            empty_msg="No recommendations match the active sidebar filters. Try resetting Mood or Duration.",
+            grid_key="home_recs",
         )
 
         raw_transcript = str(query_talk.get("transcript_excerpt") or query_talk.get("transcript") or "").strip()
@@ -2221,7 +2319,7 @@ with tab_home:
         sort_by=sort_choice
     )
     st.html(f"<div style='font-size:0.9rem; font-weight:600; color:#4B5563; margin:0.4rem 0 0.5rem 0;'>Top Picks in {html.escape(active_cat)}</div>")
-    render_talk_cards_grid(cat_preview_recs, score_label="Match")
+    render_talk_cards_grid(cat_preview_recs, score_label="Match", grid_key="home_cat")
 
 
 # ------------------------------------------------------------------------------
@@ -2238,24 +2336,20 @@ with tab_recommended:
     )
     if wl_recs:
         st.html("<div style='font-size:0.88rem; color:#4B5563; margin-bottom:0.4rem;'>Based on talks saved in your Watchlist Folders</div>")
-        render_quick_save_bar(wl_recs, key_prefix="rec_wl")
-        render_talk_cards_grid(wl_recs, score_label="For You")
+        render_talk_cards_grid(wl_recs, score_label="For You", grid_key="rec_wl")
     else:
-        st.info("Save any talk below (or from Home / Categories) into Watch Later to unlock personalized recommendations:")
+        st.info("Click the three dots (⋮) on any video card to save it into Watch Later and unlock personalized recommendations:")
         fallback_trending = get_trending_picks(top_n=6, duration_filter=duration_choice, vibe_filter=vibe_choice)
-        render_quick_save_bar(fallback_trending, key_prefix="rec_trend")
-        render_talk_cards_grid(fallback_trending, score_label="Trending")
+        render_talk_cards_grid(fallback_trending, score_label="Trending", grid_key="rec_trend")
 
     st.html("<div class='section-heading' style='margin-top:1.25rem;'>Quick Insights (Under 10 Minutes)</div>")
     quick_recs = get_trending_picks(top_n=3, duration_filter="Quick (< 10 min)", vibe_filter=vibe_choice)
-    render_quick_save_bar(quick_recs, key_prefix="rec_quick")
-    render_talk_cards_grid(quick_recs, score_label="Quick")
+    render_talk_cards_grid(quick_recs, score_label="Quick", grid_key="rec_quick")
 
     st.html("<div class='section-heading' style='margin-top:1.25rem;'>All-Time Popular Talks</div>")
     shown_titles = {r["title"] for r in (wl_recs + quick_recs)}
     classic_recs = get_trending_picks(top_n=6, duration_filter=duration_choice, vibe_filter=vibe_choice, exclude_titles=shown_titles)
-    render_quick_save_bar(classic_recs, key_prefix="rec_pop")
-    render_talk_cards_grid(classic_recs, score_label="Popular")
+    render_talk_cards_grid(classic_recs, score_label="Popular", grid_key="rec_pop")
 
 
 # ------------------------------------------------------------------------------
@@ -2290,11 +2384,11 @@ with tab_categories:
             vibe_filter=vibe_choice,
             sort_by=sort_choice
         )
-        render_quick_save_bar(topic_recs, key_prefix="cat_tab")
         render_talk_cards_grid(
             topic_recs,
             score_label="Relevance",
-            empty_msg="No talks matched those topics under the active sidebar filters."
+            empty_msg="No talks matched those topics under the active sidebar filters.",
+            grid_key="cat_tab",
         )
     else:
         st.info("Select a category button or choose from all 416 topic tags above to browse talks.")
@@ -2394,7 +2488,7 @@ with tab_watchlist:
                 _persist_active_user_watchlists()
                 st.rerun()
 
-        render_talk_cards_grid(saved_items, score_label=active_folder)
+        render_talk_cards_grid(saved_items, score_label=active_folder, grid_key="wl_tab", active_folder=active_folder)
     else:
         st.info(f"The '{active_folder}' folder is empty. Select '{active_folder}' in the Home save dropdown and click '+ Save Talk' to add videos here.")
         if active_folder not in DEFAULT_FOLDERS:
@@ -2477,8 +2571,7 @@ with tab_ai:
             with st.chat_message(msg["role"]):
                 st.markdown(msg["content"])
                 if msg["role"] == "assistant" and msg.get("talks") and msg_idx == len(msgs) - 1:
-                    render_quick_save_bar(msg["talks"], key_prefix="ai_tab")
-                    render_talk_cards_grid(msg["talks"], score_label="Suggested")
+                    render_talk_cards_grid(msg["talks"], score_label="Suggested", grid_key="ai_tab")
 
 
 # ==============================================================================
