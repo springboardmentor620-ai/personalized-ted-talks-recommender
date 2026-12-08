@@ -50,19 +50,31 @@ def inject_design_system():
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 
     :root {
-        --bg-canvas: #FAFAFB;
+        --bg-canvas: #F8FAFC;
+        --bg-sidebar: #F1F5F9;
         --bg-surface: #FFFFFF;
         --bg-muted: #F3F4F6;
-        --ted-red: #D92318;
-        --ted-red-hover: #B91C1C;
+        --ted-red: #E62B1E;
+        --ted-red-hover: #C81E14;
         --ted-red-text: #B91C1C;
         --ted-red-tint: #FEF2F2;
-        --ink-primary: #111827;
-        --ink-secondary: #4B5563;
-        --ink-muted: #6B7280;
-        --border-hairline: #E5E7EB;
-        --border-control: #D1D5DB;
+        --ink-primary: #0F172A;
+        --ink-secondary: #475569;
+        --ink-muted: #64748B;
+        --border-hairline: #E2E8F0;
+        --border-control: #CBD5E1;
+        --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+        --shadow-card: 0 2px 6px rgba(15, 23, 42, 0.04), 0 8px 20px -10px rgba(15, 23, 42, 0.06);
+        --shadow-hover: 0 14px 28px -10px rgba(15, 23, 42, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+        --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+        --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
         --in-oklab: ;
+    }
+
+    @supports (transition-timing-function: linear(0, 1)) {
+        :root {
+            --ease-spring: linear(0, 0.14 4%, 0.48 10%, 0.89 19%, 1.04 28%, 1.03 38%, 0.99 54%, 1);
+        }
     }
 
     @supports (background: linear-gradient(in oklab, white, black)) {
@@ -139,16 +151,31 @@ def inject_design_system():
         max-width: 1220px !important;
     }
 
-    /* Sidebar Styling */
+    /* Sidebar Styling (Organized Grouped Controls) */
     [data-testid="stSidebar"] {
-        background-color: var(--bg-surface) !important;
+        background-color: var(--bg-sidebar) !important;
         border-right: 1px solid var(--border-hairline) !important;
+        overscroll-behavior: contain !important;
+        scrollbar-gutter: stable !important;
     }
     [data-testid="stSidebarUserContent"] {
         display: flex !important;
         flex-direction: column !important;
-        min-height: calc(100vh - 3.5rem) !important;
-        padding-bottom: 1.25rem !important;
+        min-height: calc(100dvh - 3rem) !important;
+        padding: 0.75rem 0.9rem 1.25rem 0.9rem !important;
+        gap: 0.35rem !important;
+    }
+    [data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: var(--bg-surface) !important;
+        border: 1px solid var(--border-hairline) !important;
+        border-radius: 12px !important;
+        padding: 0.75rem 0.85rem !important;
+        box-shadow: var(--shadow-sm) !important;
+        margin-bottom: 0.35rem !important;
+        transition: border-color 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out) !important;
+    }
+    [data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"]:hover {
+        border-color: var(--border-control) !important;
     }
     [data-testid="stSidebar"] label,
     [data-testid="stSidebar"] p,
@@ -158,31 +185,91 @@ def inject_design_system():
     div[role="radiogroup"] label span {
         color: var(--ink-primary) !important;
         font-weight: 500 !important;
-        font-size: 0.875rem !important;
+        font-size: 0.85rem !important;
+    }
+    .sidebar-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 12px;
+        padding: 0.65rem 0.8rem;
+        margin-bottom: 0.45rem;
+        box-shadow: var(--shadow-sm);
+    }
+    .sidebar-brand-badge {
+        background: var(--ted-red);
+        color: #FFFFFF;
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-weight: 800;
+        font-size: 0.96rem;
+        padding: 0.2rem 0.55rem;
+        border-radius: 6px;
+        letter-spacing: -0.04em;
+    }
+    .sidebar-brand-title {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--ink-primary);
+        line-height: 1.15;
+    }
+    .sidebar-brand-sub {
+        font-size: 0.72rem;
+        color: var(--ink-muted);
+        margin-top: 1px;
     }
     .sidebar-section-label {
         font-size: 0.72rem;
-        font-weight: 700;
-        color: var(--ink-muted);
+        font-weight: 800;
+        color: var(--ted-red-text);
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-        margin: 0.25rem 0 0.45rem 0;
+        letter-spacing: 0.07em;
+        margin: 0 0 0.45rem 0;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+    .mix-track {
+        width: 100%;
+        height: 6px;
+        background: #E2E8F0;
+        border-radius: 999px;
+        overflow: clip;
+        margin: 0.35rem 0 0.4rem 0;
+    }
+    .mix-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--ted-red) 0%, #F97316 100%);
+        border-radius: 999px;
+        transition: width 0.25s var(--ease-out);
+    }
+    .mix-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.74rem;
+        color: var(--ink-muted);
+        font-variant-numeric: tabular-nums;
+    }
+    .mix-labels strong {
+        color: var(--ink-primary);
     }
     .sidebar-account-anchor {
         margin-top: auto;
-        padding-top: 0.75rem;
-        border-top: 1px solid var(--border-hairline);
+        padding-top: 0.5rem;
     }
     .sidebar-user-card {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 0.55rem;
-        background: var(--bg-canvas);
+        background: var(--bg-surface);
         border: 1px solid var(--border-hairline);
-        border-radius: 10px;
-        padding: 0.5rem 0.65rem;
-        margin-bottom: 0.5rem;
+        border-radius: 12px;
+        padding: 0.55rem 0.7rem;
+        margin-bottom: 0.45rem;
+        box-shadow: var(--shadow-sm);
     }
     .sidebar-user-left {
         display: flex;
@@ -342,59 +429,83 @@ def inject_design_system():
         align-items: center;
         justify-content: space-between;
         flex-wrap: wrap;
-        gap: 0.75rem;
-        margin-bottom: 0.9rem;
+        gap: 0.85rem;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        border-radius: 16px;
+        padding: 0.9rem 1.2rem;
+        margin-bottom: 1rem;
+        box-shadow: var(--shadow-sm);
     }
     .brand-lockup {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
+        gap: 0.8rem;
     }
     .ted-wordmark {
-        background-color: #E62B1E;
+        background-color: var(--ted-red);
         color: #FFFFFF;
         font-family: 'Plus Jakarta Sans', sans-serif;
         font-weight: 800;
         font-size: 1.25rem;
-        padding: 0.22rem 0.6rem;
-        border-radius: 6px;
+        padding: 0.25rem 0.65rem;
+        border-radius: 7px;
         letter-spacing: -0.04em;
+        box-shadow: 0 2px 6px rgba(230, 43, 30, 0.25);
     }
     .brand-title {
         font-family: 'Plus Jakarta Sans', sans-serif;
-        font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.65rem);
+        font-size: clamp(1.2rem, 1.05rem + 0.75vw, 1.6rem);
         font-weight: 800;
         color: var(--ink-primary);
         margin: 0;
         letter-spacing: -0.025em;
         line-height: 1.2;
+        text-wrap: balance;
     }
     .brand-subtitle {
         color: var(--ink-muted);
-        font-size: 0.86rem;
+        font-size: 0.85rem;
         font-weight: 400;
-        margin: 0.1rem 0 0 0;
+        margin: 0.12rem 0 0 0;
+    }
+    .header-pills {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
     }
     .catalog-meta {
-        font-size: 0.8rem;
-        font-weight: 500;
-        color: var(--ink-muted);
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-hairline);
+        padding: 0.32rem 0.72rem;
+        border-radius: 999px;
         font-variant-numeric: tabular-nums;
     }
 
     /* Spotlight Featured Talk Card (Clean Horizontal Editorial Split) */
     .seed-spotlight {
+        position: relative;
         display: grid;
-        grid-template-columns: minmax(220px, 310px) 1fr;
+        grid-template-columns: minmax(220px, 320px) 1fr;
         gap: 1.5rem;
         align-items: center;
-        background: linear-gradient(135deg, #FFFFFF 0%, #F9FAFB 100%);
-        background: linear-gradient(135deg var(--in-oklab), #FFFFFF 0%, #F9FAFB 100%);
+        background: linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%);
+        background: linear-gradient(135deg var(--in-oklab), #FFFFFF 0%, #F8FAFC 100%);
         border: 1px solid var(--border-hairline);
+        border-left: 4px solid var(--ted-red);
         border-radius: 16px;
-        padding: 1.25rem;
+        padding: 1.25rem 1.35rem;
         margin: 0.85rem 0 1.25rem 0;
-        box-shadow: 0 1px 3px rgba(17, 24, 39, 0.04), 0 8px 24px -8px rgba(17, 24, 39, 0.05);
+        box-shadow: var(--shadow-card);
+        transition: transform 0.24s var(--ease-spring), box-shadow 0.24s var(--ease-out), border-color 0.2s ease;
+    }
+    .seed-spotlight:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-hover);
     }
     @media (max-width: 820px) {
         .seed-spotlight {
@@ -406,48 +517,73 @@ def inject_design_system():
         position: relative;
         aspect-ratio: 16 / 9;
         width: 100%;
-        border-radius: 10px;
+        border-radius: 11px;
         overflow: clip;
-        background: linear-gradient(135deg, #111827 0%, #374151 100%);
+        background: linear-gradient(135deg, #0F172A 0%, #334155 100%);
         display: block;
+    }
+    .seed-poster::after,
+    .card-media::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to top, rgba(15, 23, 42, 0.55) 0%, rgba(15, 23, 42, 0) 45%);
+        pointer-events: none;
     }
     .seed-poster img {
         width: 100%;
         height: 100%;
         object-fit: cover;
         display: block;
-        transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 0.42s var(--ease-out);
     }
     .seed-poster:hover img {
-        transform: scale(1.03);
+        transform: scale(1.04);
     }
     .dur-overlay {
         position: absolute;
+        z-index: 2;
         inset-block-end: 0.55rem;
         inset-inline-end: 0.55rem;
-        background: rgba(17, 24, 39, 0.84);
+        background: rgba(15, 23, 42, 0.86);
+        backdrop-filter: blur(4px);
         color: #FFFFFF;
         font-size: 0.72rem;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
-        padding: 0.16rem 0.45rem;
-        border-radius: 5px;
-    }
-    .seed-eyebrow {
-        font-size: 0.74rem;
         font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        padding: 0.16rem 0.5rem;
+        border-radius: 6px;
+    }
+    .seed-eyebrow-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.45rem;
+    }
+    .seed-eyebrow-badge {
+        font-size: 0.7rem;
+        font-weight: 800;
         color: var(--ted-red-text);
+        background: var(--ted-red-tint);
+        border: 1px solid #FECACA;
         text-transform: uppercase;
         letter-spacing: 0.06em;
-        margin-bottom: 0.35rem;
+        padding: 0.15rem 0.55rem;
+        border-radius: 999px;
+    }
+    .seed-event-label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--ink-muted);
     }
     .seed-title {
         font-family: 'Plus Jakarta Sans', sans-serif;
-        font-size: clamp(1.15rem, 1rem + 0.5vw, 1.45rem);
+        font-size: clamp(1.15rem, 1rem + 0.5vw, 1.48rem);
         font-weight: 800;
         color: var(--ink-primary);
         margin: 0 0 0.35rem 0;
-        line-height: 1.25;
+        line-height: 1.24;
         text-wrap: balance;
     }
     .seed-byline {
@@ -459,7 +595,7 @@ def inject_design_system():
     }
     .seed-byline strong {
         color: var(--ink-primary);
-        font-weight: 600;
+        font-weight: 700;
     }
     .seed-desc {
         color: var(--ink-secondary);
@@ -473,7 +609,7 @@ def inject_design_system():
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.85rem;
+        gap: 0.65rem;
     }
     .hero-watch-btn {
         display: inline-flex;
@@ -483,20 +619,32 @@ def inject_design_system():
         color: #FFFFFF !important;
         font-weight: 600;
         font-size: 0.85rem;
-        padding: 0.52rem 1.15rem;
+        padding: 0.54rem 1.2rem;
         border-radius: 9999px;
         text-decoration: none !important;
-        transition: background-color 0.18s ease, transform 0.15s ease;
+        box-shadow: 0 2px 8px rgba(230, 43, 30, 0.25);
+        transition: background-color 0.18s ease, transform 0.22s var(--ease-spring), box-shadow 0.2s ease;
     }
     .hero-watch-btn:hover {
         background-color: var(--ted-red-hover);
         color: #FFFFFF !important;
-        transform: translateY(-1px);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 14px rgba(230, 43, 30, 0.3);
     }
-    .hero-topics-inline {
-        font-size: 0.78rem;
-        color: var(--ink-muted);
-        font-weight: 500;
+    .hero-topic-chips {
+        display: flex;
+        flex-wrap: wrap;
+        flex-wrap: balance;
+        gap: 0.35rem;
+    }
+    .topic-chip {
+        font-size: 0.73rem;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        background: var(--bg-surface);
+        border: 1px solid var(--border-hairline);
+        padding: 0.16rem 0.55rem;
+        border-radius: 999px;
     }
 
     /* Calm Editorial Recommendation Cards (Clean Thumbnail + Typographic Hierarchy) */
@@ -514,19 +662,20 @@ def inject_design_system():
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+        box-shadow: var(--shadow-sm);
+        transition: transform 0.25s var(--ease-spring), box-shadow 0.24s var(--ease-out), border-color 0.2s ease;
     }
     .talk-card:hover {
-        transform: translateY(-3px);
+        transform: translateY(-4px);
         border-color: var(--border-control);
-        box-shadow: 0 12px 24px -8px rgba(17, 24, 39, 0.10);
+        box-shadow: var(--shadow-hover);
     }
     .card-media {
         position: relative;
         aspect-ratio: 16 / 9;
         width: 100%;
         overflow: clip;
-        background: linear-gradient(135deg, #1F2937 0%, #374151 100%);
+        background: linear-gradient(135deg, #0F172A 0%, #334155 100%);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -536,40 +685,49 @@ def inject_design_system():
         height: 100%;
         object-fit: cover;
         display: block;
-        transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 0.42s var(--ease-out);
     }
     .talk-card:hover .card-media img {
-        transform: scale(1.04);
+        transform: scale(1.05);
     }
     .card-fallback-label {
-        color: rgba(255, 255, 255, 0.85);
+        color: rgba(255, 255, 255, 0.88);
         font-weight: 700;
         font-size: 0.85rem;
         letter-spacing: 0.08em;
         text-transform: uppercase;
     }
     .card-body {
-        padding: 1.05rem 1.15rem 1rem 1.15rem;
+        padding: 1rem 1.1rem 0.95rem 1.1rem;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         flex: 1 1 auto;
-        gap: 0.65rem;
+        gap: 0.6rem;
     }
     .card-eyebrow {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-size: 0.74rem;
-        font-weight: 600;
+        gap: 0.5rem;
+        font-size: 0.72rem;
+        font-weight: 700;
         font-variant-numeric: tabular-nums;
     }
     .match-text {
         color: var(--ted-red-text);
+        background: var(--ted-red-tint);
+        padding: 0.14rem 0.5rem;
+        border-radius: 999px;
         font-weight: 700;
     }
     .vibe-text {
-        color: var(--ink-muted);
+        color: var(--ink-secondary);
+        background: var(--bg-canvas);
+        border: 1px solid var(--border-hairline);
+        padding: 0.12rem 0.5rem;
+        border-radius: 999px;
+        font-weight: 600;
     }
     .card-title-link {
         text-decoration: none !important;
@@ -643,17 +801,35 @@ def inject_design_system():
         text-decoration: underline !important;
     }
 
+    .card-watch-link svg {
+        transition: transform 0.2s var(--ease-spring);
+    }
+    .card-watch-link:hover svg {
+        transform: translate(2px, -2px);
+    }
+
     @keyframes fadeSlideIn {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
+        from { opacity: 0; transform: translateY(12px) scale(0.985); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
     }
     @media (prefers-reduced-motion: no-preference) {
-        .talk-card {
-            animation: fadeSlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-            animation-delay: calc(var(--card-idx, 0) * 35ms);
-        }
+        .app-header,
         .seed-spotlight {
-            animation: fadeSlideIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+            animation: fadeSlideIn 0.36s var(--ease-out) both;
+        }
+        .talk-card {
+            --stagger-step: 42ms;
+            animation: fadeSlideIn 0.42s var(--ease-out) both;
+        }
+        @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+            .talk-card {
+                animation-delay: calc((sibling-index() - 1) * var(--stagger-step));
+            }
+        }
+        @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+            .talk-card {
+                animation-delay: calc(var(--card-idx, 0) * var(--stagger-step));
+            }
         }
     }
 
@@ -1043,7 +1219,10 @@ def render_featured_hero(query_talk: dict):
     thumb_url = str(query_talk.get("thumbnail_url", "") or "").strip()
 
     tags_raw = parse_tags_list(query_talk["tags"])
-    topics_summary = " · ".join(html.escape(str(t).title()) for t in tags_raw[:4])
+    chips_html = "".join(
+        f'<span class="topic-chip">{html.escape(str(t).title())}</span>'
+        for t in tags_raw[:4]
+    )
 
     if thumb_url:
         poster_media = f'<img src="{html.escape(thumb_url)}" alt="{title_safe}">'
@@ -1057,7 +1236,10 @@ def render_featured_hero(query_talk: dict):
         f'<span class="dur-overlay">{dur_clock}</span>'
         f'</a>'
         f'<div>'
-        f'<div class="seed-eyebrow">Featured Talk · {event_safe}</div>'
+        f'<div class="seed-eyebrow-row">'
+        f'<span class="seed-eyebrow-badge">Featured Talk</span>'
+        f'<span class="seed-event-label">{event_safe}</span>'
+        f'</div>'
         f'<h2 class="seed-title">{title_safe}</h2>'
         f'<div class="seed-byline">'
         f'<strong>{speaker_safe}</strong>{occ_safe} &nbsp;·&nbsp; {views_str} views &nbsp;·&nbsp; {langs} languages'
@@ -1066,7 +1248,7 @@ def render_featured_hero(query_talk: dict):
         f'<div class="hero-actions">'
         f'<a class="hero-watch-btn" href="{url_safe}" target="_blank" rel="noopener noreferrer">'
         f'{SVG_PLAY} Watch on TED.com</a>'
-        f'<span class="hero-topics-inline">{topics_summary}</span>'
+        f'<div class="hero-topic-chips">{chips_html}</div>'
         f'</div>'
         f'</div>'
         f'</article>'
@@ -1390,57 +1572,66 @@ def _create_folder_cb():
 # ==============================================================================
 with st.sidebar:
     st.html("""
-        <div style="display:flex; align-items:center; gap:9px; padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid #E5E7EB;">
-            <span style="background:#E62B1E; color:#FFFFFF; font-weight:800; font-size:1.05rem; padding:2px 8px; border-radius:5px; letter-spacing:-0.04em;">TED</span>
-            <span style="font-size:1rem; font-weight:700; color:#111827;">Recommender</span>
+        <div class="sidebar-brand">
+            <div class="sidebar-brand-badge">TED</div>
+            <div>
+                <div class="sidebar-brand-title">Discovery Controls</div>
+                <div class="sidebar-brand-sub">Tune ranking &amp; filters</div>
+            </div>
         </div>
     """)
 
-    st.html("<div class='sidebar-section-label'>Match Style</div>")
-    strategy = st.radio(
-        "Match Style",
-        options=["Smart Blend (Recommended)", "Topic & Script Match", "Audience Favorites"],
-        index=0,
-        label_visibility="collapsed"
-    )
-
-    alpha_val = 0.70
-    if strategy == "Smart Blend (Recommended)":
-        st.html("<div style='margin-top:8px; font-weight:600; font-size:0.82rem; color:#111827;'>Topic vs. Audience Mix</div>")
-        alpha_val = st.slider(
-            "Topic vs. Audience Mix",
-            min_value=0.0,
-            max_value=1.0,
-            value=0.70,
-            step=0.05,
+    with st.container(border=True):
+        st.html("<div class='sidebar-section-label'>Recommendation Engine</div>")
+        strategy = st.radio(
+            "Match Style",
+            options=["Smart Blend (Recommended)", "Topic & Script Match", "Audience Favorites"],
+            index=0,
             label_visibility="collapsed"
         )
-        col_c, col_cf = st.columns(2)
-        col_c.html(f"<span style='font-size:0.76rem; color:#6B7280;'>Topic: <b style='color:#111827;'>{int(alpha_val * 100)}%</b></span>")
-        col_cf.html(f"<span style='font-size:0.76rem; color:#6B7280;'>Audience: <b style='color:#111827;'>{int((1.0 - alpha_val) * 100)}%</b></span>")
 
-    st.html("<hr style='margin:14px 0; border:none; border-top:1px solid #E5E7EB;'/>")
+        alpha_val = 0.70
+        if strategy == "Smart Blend (Recommended)":
+            st.html("<div style='margin-top:8px; font-weight:600; font-size:0.82rem; color:#0F172A;'>Topic vs. Audience Mix</div>")
+            alpha_val = st.slider(
+                "Topic vs. Audience Mix",
+                min_value=0.0,
+                max_value=1.0,
+                value=0.70,
+                step=0.05,
+                label_visibility="collapsed"
+            )
+            topic_pct = int(alpha_val * 100)
+            aud_pct = int((1.0 - alpha_val) * 100)
+            st.html(f"""
+                <div class="mix-track"><div class="mix-fill" style="width:{topic_pct}%;"></div></div>
+                <div class="mix-labels">
+                    <span>Topic: <strong>{topic_pct}%</strong></span>
+                    <span>Audience: <strong>{aud_pct}%</strong></span>
+                </div>
+            """)
 
-    st.html("<div class='sidebar-section-label'>Refine &amp; Filter</div>")
-    top_n_count = st.slider("Results shown", min_value=3, max_value=24, value=6, step=3)
+    with st.container(border=True):
+        st.html("<div class='sidebar-section-label'>Refine &amp; Filter</div>")
+        top_n_count = st.slider("Results shown", min_value=3, max_value=24, value=6, step=3)
 
-    vibe_choice = st.selectbox(
-        "Audience mood",
-        options=["All Moods"] + all_vibes,
-        index=0
-    )
+        vibe_choice = st.selectbox(
+            "Audience mood",
+            options=["All Moods"] + all_vibes,
+            index=0
+        )
 
-    duration_choice = st.selectbox(
-        "Talk duration",
-        options=["All Durations", "Quick (< 10 min)", "Standard (10–18 min)", "Deep Dive (> 18 min)"],
-        index=0
-    )
+        duration_choice = st.selectbox(
+            "Talk duration",
+            options=["All Durations", "Quick (< 10 min)", "Standard (10–18 min)", "Deep Dive (> 18 min)"],
+            index=0
+        )
 
-    sort_choice = st.selectbox(
-        "Sort results by",
-        options=["Best Match", "Most Viewed", "Shortest First"],
-        index=0
-    )
+        sort_choice = st.selectbox(
+            "Sort results by",
+            options=["Best Match", "Most Viewed", "Shortest First"],
+            index=0
+        )
 
     active_user = st.session_state.current_user
     is_guest = active_user.get("is_guest", True)
@@ -1558,6 +1749,10 @@ if st.session_state.show_auth_page:
     st.stop()
 
 
+cur_user_hdr = st.session_state.current_user
+hdr_user_label = html.escape(str(cur_user_hdr.get("display_name") or "Guest"))
+hdr_user_badge = "Guest Mode" if cur_user_hdr.get("is_guest", True) else f"Member: {hdr_user_label}"
+
 st.html(f"""
     <header class="app-header">
         <div class="brand-lockup">
@@ -1567,7 +1762,10 @@ st.html(f"""
                 <p class="brand-subtitle">Personalized talk recommendations tailored to your interests and mood</p>
             </div>
         </div>
-        <div class="catalog-meta">{len(df):,} Talks · {len(popular_tags):,} Topics</div>
+        <div class="header-pills">
+            <span class="catalog-meta">{len(df):,} Talks &middot; {len(popular_tags):,} Topics</span>
+            <span class="catalog-meta">{hdr_user_badge}</span>
+        </div>
     </header>
 """)
 
