@@ -894,15 +894,15 @@ def inject_design_system():
         margin: 0.25rem 0 0.5rem 0;
     }
 
-    /* Bottom-Right Floating AI Assistant Popup Trigger */
-    .st-key-ai_floating_box {
+    /* Bottom-Right Floating AI Assistant Launcher & Stateful Drawer */
+    .st-key-ai_floating_btn_box {
         position: fixed !important;
-        inset-block-end: 1.4rem !important;
-        inset-inline-end: 1.6rem !important;
+        inset-block-end: 2.5rem !important;
+        inset-inline-end: 1.5rem !important;
         width: auto !important;
         z-index: 9998 !important;
     }
-    .st-key-ai_floating_box button[data-testid="stPopoverButton"] {
+    .st-key-ai_floating_btn_box button {
         background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%) !important;
         color: #FFFFFF !important;
         border: 1px solid rgba(255, 255, 255, 0.16) !important;
@@ -914,24 +914,34 @@ def inject_design_system():
         box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.36), 0 0 0 1px rgba(230, 43, 30, 0.28) !important;
         transition: transform 0.22s var(--ease-spring), box-shadow 0.2s ease, background-color 0.2s ease !important;
     }
-    .st-key-ai_floating_box button[data-testid="stPopoverButton"]:hover {
+    .st-key-ai_floating_btn_box button:hover {
         background: var(--ted-red) !important;
         color: #FFFFFF !important;
         transform: translateY(-2px) !important;
         box-shadow: 0 14px 30px -6px rgba(230, 43, 30, 0.44) !important;
     }
-    .st-key-ai_floating_box button[data-testid="stPopoverButton"]:active {
+    .st-key-ai_floating_btn_box button:active {
         scale: 0.97 !important;
     }
-    .st-key-ai_floating_box button[data-testid="stPopoverButton"]:focus-visible {
-        outline: 2px solid var(--ted-red) !important;
-        outline-offset: 3px !important;
-    }
-    div[data-testid="stPopoverBody"] {
-        max-height: 75dvh !important;
+    .st-key-ai_floating_panel {
+        position: fixed !important;
+        inset-block-end: 1.4rem !important;
+        inset-inline-end: 1.4rem !important;
+        width: min(410px, calc(100vw - 2rem)) !important;
+        max-height: 76dvh !important;
         overflow-y: auto !important;
         overscroll-behavior: contain !important;
-        border-radius: 14px !important;
+        background: var(--bg-surface) !important;
+        border: 1px solid var(--border-control) !important;
+        border-radius: 16px !important;
+        padding: 0.9rem 1rem !important;
+        box-shadow: 0 22px 48px -10px rgba(15, 23, 42, 0.28) !important;
+        z-index: 9999 !important;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        .st-key-ai_floating_panel {
+            animation: fadeSlideIn 0.22s var(--ease-out) both;
+        }
     }
 </style>
 """)
@@ -1679,6 +1689,8 @@ if "show_auth_page" not in st.session_state:
     st.session_state.show_auth_page = False
 if "assistant_messages" not in st.session_state:
     st.session_state.assistant_messages = []
+if "show_ai_popup" not in st.session_state:
+    st.session_state.show_ai_popup = False
 if "save_target_folder_select" not in st.session_state:
     st.session_state.save_target_folder_select = "Watch Later"
 if "wl_folder_select" not in st.session_state:
@@ -1910,10 +1922,20 @@ def _call_gemini_grounded(prompt: str, context_talks: list, api_key: str) -> str
 
 
 def _answer_assistant_query(prompt: str, active_talk_title: str, api_key: str = "") -> dict:
-    """Answers summaries or recommendation prompts via optional Gemini RAG or built-in ML."""
+    """Answers greetings, summaries, or recommendation prompts cleanly."""
     clean_prompt = (prompt or "").strip()
     if not clean_prompt:
         return {"answer": "Ask me to summarize a talk or recommend videos by topic, speaker, mood, or time.", "talks": [], "mode": "Built-in ML"}
+
+    lower_p = clean_prompt.lower()
+    if re.fullmatch(r"(?:hi+|hello+|hey+|good\s+(?:morning|afternoon|evening)|yo|sup|help|who are you|what can you do|thanks|thank you)[!?. ]*", lower_p):
+        if "thank" in lower_p:
+            return {"answer": "You're welcome! Let me know if you want another summary or talk suggestion.", "talks": [], "mode": "Built-in ML"}
+        return {
+            "answer": "Hi! I am the **TED AI Assistant**. Ask me to summarize a featured talk, pick a sample question from the dropdown, or ask for suggestions like *'3 inspiring talks under 10 minutes'*.",
+            "talks": [],
+            "mode": "Built-in ML",
+        }
 
     intent = _parse_assistant_intent(clean_prompt)
     desired_k = 1 if (intent["is_summary"] and intent["mentions_current"]) else intent["count"]
@@ -2540,6 +2562,21 @@ with tab_ai:
         _submit_ai_prompt(random.choice(ASSISTANT_SAMPLE_QUESTIONS))
         st.rerun()
 
+    def _tab_sample_cb():
+        picked = st.session_state.get("ai_tab_sample_sel", "Pick a sample question...")
+        if picked != "Pick a sample question...":
+            _submit_ai_prompt(picked)
+            st.session_state.ai_tab_sample_sel = "Pick a sample question..."
+
+    st.selectbox(
+        "Sample questions",
+        options=["Pick a sample question..."] + ASSISTANT_SAMPLE_QUESTIONS,
+        index=0,
+        key="ai_tab_sample_sel",
+        label_visibility="collapsed",
+        on_change=_tab_sample_cb,
+    )
+
     with st.form("ai_assistant_form", clear_on_submit=True):
         f_col_in, f_col_ask, f_col_clr = st.columns([4.2, 0.9, 0.9])
         with f_col_in:
@@ -2575,16 +2612,30 @@ with tab_ai:
 
 
 # ==============================================================================
-# 10. FLOATING BOTTOM-RIGHT AI ASSISTANT POPUP
+# 10. FLOATING BOTTOM-RIGHT AI ASSISTANT POPUP (WITH DROPDOWN & CLOSE BUTTON)
 # ==============================================================================
-with st.container(key="ai_floating_box"):
-    with st.popover("AI Assistant", key="floating_ai_popover"):
-        st.html(
-            "<div style='display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.45rem;'>"
-            "<span style='font-weight:700; font-size:0.95rem; color:#0F172A;'>TED AI Assistant</span>"
-            "<span class='catalog-meta'>Quick Chat</span>"
-            "</div>"
-        )
+def _pop_sample_cb():
+    """Submits a sample question chosen from the popup dropdown."""
+    picked = st.session_state.get("pop_ai_sample_sel", "Pick a sample question...")
+    if picked != "Pick a sample question...":
+        _submit_ai_prompt(picked)
+        st.session_state.pop_ai_sample_sel = "Pick a sample question..."
+
+
+if not st.session_state.show_ai_popup:
+    with st.container(key="ai_floating_btn_box"):
+        if st.button("AI Assistant  ▴", key="ai_fab_open_btn", type="primary"):
+            st.session_state.show_ai_popup = True
+            st.rerun()
+else:
+    with st.container(key="ai_floating_panel"):
+        h_col1, h_col2 = st.columns([3.0, 1.1], vertical_alignment="center")
+        with h_col1:
+            st.html("<div style='font-weight:800; font-size:0.96rem; color:#0F172A;'>TED AI Assistant</div>")
+        with h_col2:
+            if st.button("Close ✕", key="pop_ai_close", width="stretch"):
+                st.session_state.show_ai_popup = False
+                st.rerun()
 
         p_col1, p_col2 = st.columns(2)
         if p_col1.button("Summarize Active", key="pop_ai_sum", width="stretch"):
@@ -2594,15 +2645,34 @@ with st.container(key="ai_floating_box"):
             _submit_ai_prompt(random.choice(ASSISTANT_SAMPLE_QUESTIONS))
             st.rerun()
 
+        st.selectbox(
+            "Sample question",
+            options=["Pick a sample question..."] + ASSISTANT_SAMPLE_QUESTIONS,
+            index=0,
+            key="pop_ai_sample_sel",
+            label_visibility="collapsed",
+            on_change=_pop_sample_cb,
+        )
+
         with st.form("pop_ai_form", clear_on_submit=True):
-            pop_q = st.text_input(
-                "Quick question",
-                placeholder="Ask for a summary or talk suggestion...",
-                label_visibility="collapsed",
-                key="pop_ai_prompt_input",
-            )
-            if st.form_submit_button("Ask", width="stretch") and pop_q.strip():
+            c_in, c_ask, c_clr = st.columns([3.0, 1.0, 1.0])
+            with c_in:
+                pop_q = st.text_input(
+                    "Quick question",
+                    placeholder="Ask anything or pick above...",
+                    label_visibility="collapsed",
+                    key="pop_ai_prompt_input",
+                )
+            with c_ask:
+                pop_ask = st.form_submit_button("Ask", width="stretch")
+            with c_clr:
+                pop_clr = st.form_submit_button("Clear", width="stretch")
+
+            if pop_ask and pop_q.strip():
                 _submit_ai_prompt(pop_q)
+                st.rerun()
+            elif pop_clr:
+                st.session_state.assistant_messages = []
                 st.rerun()
 
         if st.session_state.assistant_messages:
@@ -2616,4 +2686,4 @@ with st.container(key="ai_floating_box"):
                             t_url = html.escape(str(t["url"]))
                             st.html(f"<div style='font-size:0.78rem; margin-top:2px;'><a href='{t_url}' target='_blank' rel='noopener noreferrer' style='color:#B91C1C; font-weight:600; text-decoration:none;'>Watch: {t_title} &rarr;</a></div>")
         else:
-            st.caption("Ask about any talk, click 'Summarize Active', or hit 'Random Question'.")
+            st.caption("Pick a sample question from the dropdown or type below.")

@@ -290,10 +290,22 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
         self.assertTrue(len(latest["talks"]) >= 1)
         self.assertLessEqual(float(latest["talks"][0]["duration_minutes"]), 10.0)
 
-        # Verify bottom-right floating AI Assistant popup random question works
+        # Greeting handling should reply conversationally without returning fake catalog hits
+        at.text_input(key="ai_user_prompt_input").set_value("hi")
+        ask_btn = [b for b in at.button if b.label == "Ask"][0]
+        ask_btn.click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.session_state["assistant_messages"][-1]["talks"], [])
+
+        # Verify bottom-right floating AI Assistant open -> random question -> close flow
+        self.assertFalse(at.session_state["show_ai_popup"])
+        at.button(key="ai_fab_open_btn").click().run()
+        self.assertTrue(at.session_state["show_ai_popup"])
         at.button(key="pop_ai_rand").click().run()
         self.assertFalse(at.exception)
-        self.assertGreaterEqual(len(at.session_state["assistant_messages"]), 8)
+        self.assertGreaterEqual(len(at.session_state["assistant_messages"]), 10)
+        at.button(key="pop_ai_close").click().run()
+        self.assertFalse(at.session_state["show_ai_popup"])
 
 
 if __name__ == "__main__":
