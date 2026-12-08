@@ -1539,8 +1539,6 @@ if "show_auth_page" not in st.session_state:
     st.session_state.show_auth_page = False
 if "assistant_messages" not in st.session_state:
     st.session_state.assistant_messages = []
-if "user_gemini_key" not in st.session_state:
-    st.session_state.user_gemini_key = ""
 if "save_target_folder_select" not in st.session_state:
     st.session_state.save_target_folder_select = "Watch Later"
 if "wl_folder_select" not in st.session_state:
@@ -1653,10 +1651,7 @@ ASSISTANT_SAMPLE_QUESTIONS = [
 
 
 def _get_configured_gemini_key() -> str:
-    """Reads optional Gemini API key from session, Streamlit secrets, or environment."""
-    sess_key = str(st.session_state.get("user_gemini_key") or "").strip()
-    if sess_key:
-        return sess_key
+    """Reads optional server-side Gemini API key from environment or Streamlit secrets."""
     env_key = str(os.environ.get("GEMINI_API_KEY") or "").strip()
     if env_key:
         return env_key
@@ -2413,29 +2408,12 @@ def _submit_ai_prompt(prompt_text: str):
 
 
 with tab_ai:
-    active_key = _get_configured_gemini_key()
-    mode_badge = "Gemini AI Connected" if active_key else "Built-in ML Mode (No API Key Needed)"
     st.html(
-        f"<div style='display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.6rem;'>"
-        f"<div class='section-heading' style='margin:0;'>TED Talks AI Assistant</div>"
-        f"<span class='catalog-meta'>{html.escape(mode_badge)}</span>"
-        f"</div>"
+        "<div style='display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;'>"
+        "<div class='section-heading' style='margin:0;'>TED Talks AI Assistant</div>"
+        "<span class='catalog-meta'>Smart Talk Summaries &amp; Suggestions</span>"
+        "</div>"
     )
-
-    with st.expander("Optional: Connect a Gemini API Key for conversational answers", expanded=False):
-        st.caption(
-            "Works free with no key using local TF-IDF search and catalog/transcript summaries. "
-            "If you want richer conversational AI answers, paste a free Gemini API key (never saved to Git)."
-        )
-        key_val = st.text_input(
-            "Gemini API Key",
-            value=st.session_state.user_gemini_key,
-            type="password",
-            placeholder="AIza...",
-            key="ai_key_input",
-        )
-        if key_val != st.session_state.user_gemini_key:
-            st.session_state.user_gemini_key = key_val.strip()
 
     q_col1, q_col2, q_col3, q_col4 = st.columns(4)
     if q_col1.button("Summarize Active Talk", key="ai_quick_sum", width="stretch"):
@@ -2480,8 +2458,6 @@ with tab_ai:
         msgs = st.session_state.assistant_messages
         for msg_idx, msg in enumerate(msgs):
             with st.chat_message(msg["role"]):
-                if msg["role"] == "assistant":
-                    st.caption(f"Answered via {msg.get('mode', 'Built-in ML')}")
                 st.markdown(msg["content"])
                 if msg["role"] == "assistant" and msg.get("talks") and msg_idx == len(msgs) - 1:
                     render_quick_save_bar(msg["talks"], key_prefix="ai_tab")
@@ -2493,12 +2469,11 @@ with tab_ai:
 # ==============================================================================
 with st.container(key="ai_floating_box"):
     with st.popover("AI Assistant", key="floating_ai_popover"):
-        pop_mode = "Gemini AI" if _get_configured_gemini_key() else "Built-in ML (No Key)"
         st.html(
-            f"<div style='display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.4rem;'>"
-            f"<span style='font-weight:700; font-size:0.95rem; color:#0F172A;'>Quick AI Assistant</span>"
-            f"<span class='catalog-meta'>{html.escape(pop_mode)}</span>"
-            f"</div>"
+            "<div style='display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.45rem;'>"
+            "<span style='font-weight:700; font-size:0.95rem; color:#0F172A;'>TED AI Assistant</span>"
+            "<span class='catalog-meta'>Quick Chat</span>"
+            "</div>"
         )
 
         p_col1, p_col2 = st.columns(2)
