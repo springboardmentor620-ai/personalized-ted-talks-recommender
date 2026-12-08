@@ -824,6 +824,46 @@ def inject_design_system():
         letter-spacing: -0.015em;
         margin: 0.25rem 0 0.5rem 0;
     }
+
+    /* Bottom-Right Floating AI Assistant Popup Trigger */
+    .st-key-ai_floating_box {
+        position: fixed !important;
+        inset-block-end: 1.4rem !important;
+        inset-inline-end: 1.6rem !important;
+        width: auto !important;
+        z-index: 9998 !important;
+    }
+    .st-key-ai_floating_box button[data-testid="stPopoverButton"] {
+        background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%) !important;
+        color: #FFFFFF !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        border-radius: 9999px !important;
+        padding: 0.58rem 1.25rem !important;
+        min-height: 2.65rem !important;
+        font-weight: 700 !important;
+        font-size: 0.86rem !important;
+        box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.36), 0 0 0 1px rgba(230, 43, 30, 0.28) !important;
+        transition: transform 0.22s var(--ease-spring), box-shadow 0.2s ease, background-color 0.2s ease !important;
+    }
+    .st-key-ai_floating_box button[data-testid="stPopoverButton"]:hover {
+        background: var(--ted-red) !important;
+        color: #FFFFFF !important;
+        transform: translateY(-2px) !important;
+        box-shadow: 0 14px 30px -6px rgba(230, 43, 30, 0.44) !important;
+    }
+    .st-key-ai_floating_box button[data-testid="stPopoverButton"]:active {
+        scale: 0.97 !important;
+    }
+    .st-key-ai_floating_box button[data-testid="stPopoverButton"]:focus-visible {
+        outline: 2px solid var(--ted-red) !important;
+        outline-offset: 3px !important;
+    }
+    div[data-testid="stPopoverBody"] {
+        max-height: 75dvh !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain !important;
+        border-radius: 14px !important;
+    }
 </style>
 """)
 
@@ -2446,3 +2486,49 @@ with tab_ai:
                 if msg["role"] == "assistant" and msg.get("talks") and msg_idx == len(msgs) - 1:
                     render_quick_save_bar(msg["talks"], key_prefix="ai_tab")
                     render_talk_cards_grid(msg["talks"], score_label="Suggested")
+
+
+# ==============================================================================
+# 10. FLOATING BOTTOM-RIGHT AI ASSISTANT POPUP
+# ==============================================================================
+with st.container(key="ai_floating_box"):
+    with st.popover("AI Assistant", key="floating_ai_popover"):
+        pop_mode = "Gemini AI" if _get_configured_gemini_key() else "Built-in ML (No Key)"
+        st.html(
+            f"<div style='display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.4rem;'>"
+            f"<span style='font-weight:700; font-size:0.95rem; color:#0F172A;'>Quick AI Assistant</span>"
+            f"<span class='catalog-meta'>{html.escape(pop_mode)}</span>"
+            f"</div>"
+        )
+
+        p_col1, p_col2 = st.columns(2)
+        if p_col1.button("Summarize Active", key="pop_ai_sum", width="stretch"):
+            _submit_ai_prompt(f"Summarize the talk {st.session_state.selected_talk}")
+            st.rerun()
+        if p_col2.button("Random Question", key="pop_ai_rand", type="primary", width="stretch"):
+            _submit_ai_prompt(random.choice(ASSISTANT_SAMPLE_QUESTIONS))
+            st.rerun()
+
+        with st.form("pop_ai_form", clear_on_submit=True):
+            pop_q = st.text_input(
+                "Quick question",
+                placeholder="Ask for a summary or talk suggestion...",
+                label_visibility="collapsed",
+                key="pop_ai_prompt_input",
+            )
+            if st.form_submit_button("Ask", width="stretch") and pop_q.strip():
+                _submit_ai_prompt(pop_q)
+                st.rerun()
+
+        if st.session_state.assistant_messages:
+            last_msgs = st.session_state.assistant_messages[-2:]
+            for m in last_msgs:
+                with st.chat_message(m["role"]):
+                    st.markdown(m["content"])
+                    if m["role"] == "assistant" and m.get("talks"):
+                        for t in m["talks"][:2]:
+                            t_title = html.escape(str(t["title"]))
+                            t_url = html.escape(str(t["url"]))
+                            st.html(f"<div style='font-size:0.78rem; margin-top:2px;'><a href='{t_url}' target='_blank' rel='noopener noreferrer' style='color:#B91C1C; font-weight:600; text-decoration:none;'>Watch: {t_title} &rarr;</a></div>")
+        else:
+            st.caption("Ask about any talk, click 'Summarize Active', or hit 'Random Question'.")

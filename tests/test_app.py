@@ -277,6 +277,11 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
         self.assertTrue(len(latest["talks"]) >= 1)
         self.assertLessEqual(float(latest["talks"][0]["duration_minutes"]), 10.0)
 
+        # Verify bottom-right floating AI Assistant popup random question works
+        at.button(key="pop_ai_rand").click().run()
+        self.assertFalse(at.exception)
+        self.assertGreaterEqual(len(at.session_state["assistant_messages"]), 8)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
