@@ -145,6 +145,12 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
         self.assertFalse(at.exception)
         self.assertIn(rec_saved, at.session_state["watchlist_folders"]["Watch Later"])
 
+        # Verify direct search+add inside Watchlist Folders tab
+        direct_pick = at.selectbox(key="wl_direct_add_talk").value
+        at.button(key="wl_direct_add_btn").click().run()
+        self.assertFalse(at.exception)
+        self.assertIn(direct_pick, at.session_state["watchlist_folders"]["AI Study"])
+
     def test_08_sidebar_strategy_filters_and_result_count(self):
         at = AppTest.from_file(APP_PATH, default_timeout=25).run()
         # Change result count slider from 6 to 12

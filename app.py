@@ -2330,6 +2330,23 @@ with tab_watchlist:
     with col_create_btn:
         st.button("+ Create Folder", width="stretch", on_click=_create_folder_cb)
 
+    all_titles_sorted = sorted(list(df["title"]))
+    col_add_talk, col_add_btn = st.columns([4.2, 1.0])
+    with col_add_talk:
+        picked_to_add = st.selectbox(
+            "Add any talk to folder",
+            options=all_titles_sorted,
+            index=0,
+            label_visibility="collapsed",
+            key="wl_direct_add_talk",
+        )
+    with col_add_btn:
+        if st.button("+ Add Video", key="wl_direct_add_btn", type="primary", width="stretch"):
+            if picked_to_add not in st.session_state.watchlist_folders[active_folder]:
+                st.session_state.watchlist_folders[active_folder].append(picked_to_add)
+                _persist_active_user_watchlists()
+                st.rerun()
+
     saved_titles = st.session_state.watchlist_folders[active_folder]
     saved_items = []
     for t in saved_titles:
