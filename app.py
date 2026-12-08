@@ -1084,7 +1084,7 @@ def passes_filters(rec: dict, duration_filter: str, vibe_filter: str) -> bool:
 
 def get_hybrid_recommendations(
     query_title: str,
-    strategy: str = "Smart Blend (Recommended)",
+    strategy: str = "Hybrid Blend (Recommended)",
     alpha: float = 0.70,
     top_n: int = 6,
     duration_filter: str = "All Durations",
@@ -1562,32 +1562,31 @@ with st.sidebar:
         </div>
     """)
 
-    st.html("<div class='sidebar-section-label'>Match Style</div>")
+    st.html("<div class='sidebar-section-label'>Recommendation Model</div>")
     strategy = st.radio(
-        "Match Style",
-        options=["Smart Blend (Recommended)", "Topic & Script Match", "Audience Favorites"],
+        "Recommendation Model",
+        options=["Hybrid Blend (Recommended)", "Content-Based (TF-IDF)", "Collaborative Filtering (SVD)"],
         index=0,
         label_visibility="collapsed"
     )
 
     alpha_val = 0.70
-    if strategy == "Smart Blend (Recommended)":
-        st.html("<div style='margin-top:8px; font-weight:600; font-size:0.82rem; color:#0F172A;'>Topic vs. Audience Mix</div>")
+    if strategy == "Hybrid Blend (Recommended)":
+        st.html("<div style='margin-top:8px; font-weight:600; font-size:0.82rem; color:#0F172A;'>Hybrid Alpha (&alpha;) Weight</div>")
         alpha_val = st.slider(
-            "Topic vs. Audience Mix",
+            "Hybrid Alpha (α) Weight",
             min_value=0.0,
             max_value=1.0,
             value=0.70,
             step=0.05,
             label_visibility="collapsed"
         )
-        topic_pct = int(alpha_val * 100)
-        aud_pct = int((1.0 - alpha_val) * 100)
+        content_pct = int(alpha_val * 100)
+        svd_pct = int((1.0 - alpha_val) * 100)
         st.html(f"""
-            <div class="mix-track"><div class="mix-fill" style="width:{topic_pct}%;"></div></div>
             <div class="mix-labels">
-                <span>Topic: <strong>{topic_pct}%</strong></span>
-                <span>Audience: <strong>{aud_pct}%</strong></span>
+                <span>Content: <strong>{content_pct}%</strong></span>
+                <span>SVD: <strong>{svd_pct}%</strong></span>
             </div>
         """)
 

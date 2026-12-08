@@ -148,10 +148,10 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
         grids = self._get_talk_grids(at)
         self.assertEqual(grids[0].count('<article class="talk-card"'), 12)
 
-        # Switch strategy to Topic & Script Match and Audience Favorites
-        at.sidebar.radio[0].set_value("Topic & Script Match").run()
+        # Switch strategy to Content-Based (TF-IDF) and Collaborative Filtering (SVD)
+        at.sidebar.radio[0].set_value("Content-Based (TF-IDF)").run()
         self.assertFalse(at.exception)
-        at.sidebar.radio[0].set_value("Audience Favorites").run()
+        at.sidebar.radio[0].set_value("Collaborative Filtering (SVD)").run()
         self.assertFalse(at.exception)
 
         # Apply Mood & Duration filters
