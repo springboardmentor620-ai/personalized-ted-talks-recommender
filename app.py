@@ -1554,6 +1554,49 @@ def _create_folder_cb():
         _persist_active_user_watchlists()
 
 
+def render_quick_save_bar(talks: list, key_prefix: str):
+    """Renders a compact one-line bar to save any shown talk into a Watchlist Folder."""
+    titles = []
+    seen = set()
+    for t in talks:
+        title = str(t.get("title", "") or "").strip()
+        if title and title not in seen:
+            titles.append(title)
+            seen.add(title)
+    if not titles:
+        return
+
+    folder_names = list(st.session_state.watchlist_folders.keys()) or list(DEFAULT_FOLDERS)
+    c_talk, c_fold, c_btn = st.columns([2.7, 1.4, 1.0])
+    with c_talk:
+        chosen_talk = st.selectbox(
+            "Select talk to save",
+            options=titles,
+            index=0,
+            label_visibility="collapsed",
+            key=f"{key_prefix}_save_talk_sel",
+        )
+    with c_fold:
+        chosen_folder = st.selectbox(
+            "Select folder",
+            options=folder_names,
+            index=0,
+            label_visibility="collapsed",
+            key=f"{key_prefix}_save_folder_sel",
+        )
+    with c_btn:
+        folder_items = st.session_state.watchlist_folders[chosen_folder]
+        already_saved = chosen_talk in folder_items
+        lbl = "Saved" if already_saved else "+ Save Talk"
+        if st.button(lbl, key=f"{key_prefix}_save_btn", width="stretch"):
+            if already_saved:
+                folder_items.remove(chosen_talk)
+            else:
+                folder_items.append(chosen_talk)
+            _persist_active_user_watchlists()
+            st.rerun()
+
+
 # ==============================================================================
 # 6C. AI ASSISTANT ENGINE (ZERO-KEY BUILT-IN ML + OPTIONAL GEMINI RAG)
 # ==============================================================================
@@ -2160,19 +2203,23 @@ with tab_recommended:
     )
     if wl_recs:
         st.html("<div style='font-size:0.88rem; color:#4B5563; margin-bottom:0.4rem;'>Based on talks saved in your Watchlist Folders</div>")
+        render_quick_save_bar(wl_recs, key_prefix="rec_wl")
         render_talk_cards_grid(wl_recs, score_label="For You")
     else:
-        st.info("Save talks into any Watchlist Folder on Home to unlock personalized watchlist recommendations. Showing trending picks below:")
+        st.info("Save any talk below (or from Home / Categories) into Watch Later to unlock personalized recommendations:")
         fallback_trending = get_trending_picks(top_n=6, duration_filter=duration_choice, vibe_filter=vibe_choice)
+        render_quick_save_bar(fallback_trending, key_prefix="rec_trend")
         render_talk_cards_grid(fallback_trending, score_label="Trending")
 
     st.html("<div class='section-heading' style='margin-top:1.25rem;'>Quick Insights (Under 10 Minutes)</div>")
     quick_recs = get_trending_picks(top_n=3, duration_filter="Quick (< 10 min)", vibe_filter=vibe_choice)
+    render_quick_save_bar(quick_recs, key_prefix="rec_quick")
     render_talk_cards_grid(quick_recs, score_label="Quick")
 
     st.html("<div class='section-heading' style='margin-top:1.25rem;'>All-Time Popular Talks</div>")
     shown_titles = {r["title"] for r in (wl_recs + quick_recs)}
     classic_recs = get_trending_picks(top_n=6, duration_filter=duration_choice, vibe_filter=vibe_choice, exclude_titles=shown_titles)
+    render_quick_save_bar(classic_recs, key_prefix="rec_pop")
     render_talk_cards_grid(classic_recs, score_label="Popular")
 
 
@@ -2208,6 +2255,7 @@ with tab_categories:
             vibe_filter=vibe_choice,
             sort_by=sort_choice
         )
+        render_quick_save_bar(topic_recs, key_prefix="cat_tab")
         render_talk_cards_grid(
             topic_recs,
             score_label="Relevance",
@@ -2396,4 +2444,5 @@ with tab_ai:
                     st.caption(f"Answered via {msg.get('mode', 'Built-in ML')}")
                 st.markdown(msg["content"])
                 if msg["role"] == "assistant" and msg.get("talks") and msg_idx == len(msgs) - 1:
+                    render_quick_save_bar(msg["talks"], key_prefix="ai_tab")
                     render_talk_cards_grid(msg["talks"], score_label="Suggested")

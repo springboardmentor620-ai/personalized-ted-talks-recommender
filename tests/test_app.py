@@ -139,6 +139,12 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
         at.button(key="toggle_watchlist_btn").click().run()
         self.assertIn(initial_talk, at.session_state["watchlist_folders"]["AI Study"])
 
+        # Verify quick-save directly from Recommended tab bar (unlocked watchlist feed)
+        rec_saved = at.selectbox(key="rec_wl_save_talk_sel").value
+        at.button(key="rec_wl_save_btn").click().run()
+        self.assertFalse(at.exception)
+        self.assertIn(rec_saved, at.session_state["watchlist_folders"]["Watch Later"])
+
     def test_08_sidebar_strategy_filters_and_result_count(self):
         at = AppTest.from_file(APP_PATH, default_timeout=25).run()
         # Change result count slider from 6 to 12
