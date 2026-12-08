@@ -15,6 +15,8 @@ import pickle
 import random
 import hashlib
 import secrets
+import urllib.request
+import urllib.error
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -1495,6 +1497,10 @@ if "auth_feedback" not in st.session_state:
     st.session_state.auth_feedback = None
 if "show_auth_page" not in st.session_state:
     st.session_state.show_auth_page = False
+if "assistant_messages" not in st.session_state:
+    st.session_state.assistant_messages = []
+if "user_gemini_key" not in st.session_state:
+    st.session_state.user_gemini_key = ""
 if "save_target_folder_select" not in st.session_state:
     st.session_state.save_target_folder_select = "Watch Later"
 if "wl_folder_select" not in st.session_state:
@@ -1546,6 +1552,231 @@ def _create_folder_cb():
         st.session_state.save_target_folder_select = raw
         st.session_state.new_folder_input = ""
         _persist_active_user_watchlists()
+
+
+# ==============================================================================
+# 6C. AI ASSISTANT ENGINE (ZERO-KEY BUILT-IN ML + OPTIONAL GEMINI RAG)
+# ==============================================================================
+ASSISTANT_SAMPLE_QUESTIONS = [
+    "Summarize the current featured talk in key points",
+    "Suggest 3 inspiring talks under 10 minutes",
+    "Recommend top talks on artificial intelligence and future technology",
+    "What are the best talks by Ken Robinson?",
+    "Suggest a funny and insightful talk on procrastination or habits",
+    "Which talks explore neuroscience, brain health, and memory?",
+    "Recommend persuasive talks on leadership and communication",
+    "Summarize a popular talk about creativity and education",
+]
+
+
+def _get_configured_gemini_key() -> str:
+    """Reads optional Gemini API key from session, Streamlit secrets, or environment."""
+    sess_key = str(st.session_state.get("user_gemini_key") or "").strip()
+    if sess_key:
+        return sess_key
+    env_key = str(os.environ.get("GEMINI_API_KEY") or "").strip()
+    if env_key:
+        return env_key
+    try:
+        return str(st.secrets.get("GEMINI_API_KEY", "") or "").strip()
+    except Exception:
+        return ""
+
+
+def _parse_assistant_intent(prompt: str) -> dict:
+    """Extracts intent, duration limit, mood filter, and desired count from prompt."""
+    q = (prompt or "").strip().lower()
+    is_summary = any(w in q for w in ("summarize", "summary", "takeaway", "key point", "overview", "explain", "about this talk", "tl;dr"))
+    mentions_current = any(w in q for w in ("this talk", "current talk", "featured talk", "active talk", "spotlight"))
+
+    max_mins = None
+    m_under = re.search(r"(?:under|less than|below|<)\s*(\d+)\s*min", q)
+    if m_under:
+        max_mins = int(m_under.group(1))
+    elif any(w in q for w in ("short", "quick", "brief")):
+        max_mins = 12
+
+    target_vibe = None
+    for vibe in all_vibes:
+        if vibe.lower() in q:
+            target_vibe = vibe
+            break
+
+    count = 3
+    m_cnt = re.search(r"\b([1-6])\s+(?:talks?|videos?|recommendations?|picks?)\b", q)
+    if m_cnt:
+        count = int(m_cnt.group(1))
+
+    return {
+        "is_summary": is_summary,
+        "mentions_current": mentions_current,
+        "max_mins": max_mins,
+        "target_vibe": target_vibe,
+        "count": count,
+    }
+
+
+def _retrieve_assistant_talks(prompt: str, active_talk_title: str, intent: dict, top_k: int = 4) -> list:
+    """Retrieves catalog talks matching natural-language prompt and constraints."""
+    results = []
+    seen_titles = set()
+
+    if intent["mentions_current"]:
+        active_idx = title_to_idx.get(str(active_talk_title).lower().strip())
+        if active_idx is not None:
+            rec = dict(records[active_idx])
+            rec["match_score"] = 99.0
+            rec["reason_text"] = "Active featured talk"
+            results.append(rec)
+            seen_titles.add(rec["title"])
+
+    cleaned_q = re.sub(
+        r"\b(summarize|summary|recommend|suggest|find|give me|show me|tell me|what are|which|top|best|good|talks?|videos?|in|key points|about|under|\d+\s*min\w*|please)\b",
+        " ",
+        (prompt or "").lower(),
+    )
+    search_q = re.sub(r"\s+", " ", cleaned_q).strip() or (prompt or "").strip()
+
+    matched_titles = find_matching_talks(search_q, limit=24)
+    if not matched_titles:
+        matched_titles = find_matching_talks(prompt, limit=24)
+
+    for strict_pass in (True, False):
+        for t in matched_titles:
+            if t in seen_titles:
+                continue
+            idx = title_to_idx.get(str(t).lower().strip())
+            if idx is None:
+                continue
+            rec = records[idx]
+            if strict_pass:
+                if intent["max_mins"] is not None and float(rec.get("duration_minutes", 999)) > intent["max_mins"]:
+                    continue
+                if intent["target_vibe"] and intent["target_vibe"] not in rec.get("top_vibes", []):
+                    continue
+            item = dict(rec)
+            item["match_score"] = min(98.0, 92.0 - len(results) * 4.0)
+            item["reason_text"] = f"Matched query ({rec.get('primary_vibe', 'TED')})"
+            results.append(item)
+            seen_titles.add(t)
+            if len(results) >= top_k:
+                return results
+    return results[:top_k]
+
+
+def _format_talk_summary_text(rec: dict) -> str:
+    """Generates a clean executive summary from catalog metadata and transcript excerpt."""
+    title = rec.get("title", "TED Talk")
+    speaker = rec.get("main_speaker", "Speaker")
+    event = rec.get("event", "TED")
+    dur = format_duration_clock(rec.get("duration", 0), is_seconds=True)
+    views = format_views(int(rec.get("views", 0)))
+    vibes = ", ".join(rec.get("top_vibes", [])[:3]) or "Inspiring"
+    tags = ", ".join(str(t).title() for t in parse_tags_list(rec.get("tags", []))[:4])
+    desc = str(rec.get("description", "") or "").strip()
+    raw_ex = str(rec.get("transcript_excerpt", "") or "").strip()
+    clean_ex = re.sub(r"\((?:Laughter|Applause|Music|Cheering)\)", "", raw_ex, flags=re.IGNORECASE)
+    clean_ex = re.sub(r"\s+", " ", clean_ex).strip()
+    excerpt_snippet = (clean_ex[:240].rsplit(" ", 1)[0] + "...") if len(clean_ex) > 240 else clean_ex
+
+    lines = [
+        f"**{title}** — *{speaker}* ({event} · {dur} · {views} views)",
+        f"- **Core Thesis:** {desc}",
+        f"- **Topics & Audience Mood:** {tags or 'General'} · Mood: *{vibes}*",
+    ]
+    if excerpt_snippet and excerpt_snippet.lower() != "nan":
+        lines.append(f"- **Opening Transcript Preview:** \"{excerpt_snippet}\"")
+    return "\n".join(lines)
+
+
+def _call_gemini_grounded(prompt: str, context_talks: list, api_key: str) -> str:
+    """Calls Gemini REST API grounded in retrieved TED talks (no extra pip dependencies)."""
+    if not api_key or not context_talks:
+        return ""
+    ctx_blocks = []
+    for i, rec in enumerate(context_talks[:4], start=1):
+        tags = ", ".join(str(t) for t in parse_tags_list(rec.get("tags", []))[:5])
+        excerpt = str(rec.get("transcript_excerpt", "") or "")[:320]
+        ctx_blocks.append(
+            f"{i}. Title: {rec.get('title')} | Speaker: {rec.get('main_speaker')} | "
+            f"Duration: {rec.get('duration_minutes', 0):.1f} min | Views: {rec.get('views')} | "
+            f"Moods: {', '.join(rec.get('top_vibes', []))} | Tags: {tags}\n"
+            f"   Description: {rec.get('description')}\n"
+            f"   Transcript Excerpt: {excerpt}"
+        )
+
+    system_prompt = (
+        "You are an expert assistant inside the Personalized TED Talks Recommendation System. "
+        "Answer the user's question concisely using ONLY the grounded TED talk context below. "
+        "Include crisp bullet takeaways when summarizing, and highlight why each recommended talk fits.\n\n"
+        "RETRIEVED CATALOG TALKS:\n" + "\n".join(ctx_blocks)
+    )
+    payload = json.dumps({
+        "contents": [{"role": "user", "parts": [{"text": f"{system_prompt}\n\nUSER QUESTION: {prompt}"}]}],
+        "generationConfig": {"temperature": 0.4, "maxOutputTokens": 450},
+    }).encode("utf-8")
+
+    endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    req = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=14) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        candidates = data.get("candidates") or []
+        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+        text = "".join(str(p.get("text", "")) for p in parts).strip()
+        return text
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError):
+        return ""
+
+
+def _answer_assistant_query(prompt: str, active_talk_title: str, api_key: str = "") -> dict:
+    """Answers summaries or recommendation prompts via optional Gemini RAG or built-in ML."""
+    clean_prompt = (prompt or "").strip()
+    if not clean_prompt:
+        return {"answer": "Ask me to summarize a talk or recommend videos by topic, speaker, mood, or time.", "talks": [], "mode": "Built-in ML"}
+
+    intent = _parse_assistant_intent(clean_prompt)
+    desired_k = 1 if (intent["is_summary"] and intent["mentions_current"]) else intent["count"]
+    context_talks = _retrieve_assistant_talks(clean_prompt, active_talk_title, intent, top_k=max(desired_k, 3))
+
+    if api_key:
+        ai_text = _call_gemini_grounded(clean_prompt, context_talks, api_key)
+        if ai_text:
+            return {"answer": ai_text, "talks": context_talks[:desired_k], "mode": "Gemini AI"}
+
+    if not context_talks:
+        return {
+            "answer": "I could not find talks closely matching that request. Try mentioning a topic like creativity, AI, neuroscience, or a speaker name.",
+            "talks": [],
+            "mode": "Built-in ML",
+        }
+
+    if intent["is_summary"]:
+        lead = context_talks[0]
+        reply = _format_talk_summary_text(lead)
+        return {"answer": reply, "talks": context_talks[:3], "mode": "Built-in ML"}
+
+    filters_note = []
+    if intent["target_vibe"]:
+        filters_note.append(f"mood **{intent['target_vibe']}**")
+    if intent["max_mins"] is not None:
+        filters_note.append(f"under **{intent['max_mins']} min**")
+    note_str = f" matching {' and '.join(filters_note)}" if filters_note else ""
+
+    lines = [f"Here are top TED talk recommendations{note_str} from the catalog:"]
+    shown_talks = context_talks[:desired_k]
+    for idx, rec in enumerate(shown_talks, start=1):
+        dur = format_duration_clock(rec.get("duration", 0), is_seconds=True)
+        views = format_views(int(rec.get("views", 0)))
+        lines.append(
+            f"{idx}. **{rec['title']}** by *{rec['main_speaker']}* ({dur} · {views} views) — {rec['description'][:130].rstrip()}..."
+        )
+    return {"answer": "\n\n".join(lines), "talks": shown_talks, "mode": "Built-in ML"}
 
 
 # ==============================================================================
@@ -1751,14 +1982,15 @@ st.html(f"""
 
 
 # ==============================================================================
-# 9. NAVIGATION TABS (Home · Recommended · Categories · Watchlist Folders)
+# 9. NAVIGATION TABS (Home · Recommended · Categories · Watchlists · AI Assistant)
 # ==============================================================================
 total_saved_count = len({t for lst in st.session_state.watchlist_folders.values() for t in lst})
-tab_home, tab_recommended, tab_categories, tab_watchlist = st.tabs([
+tab_home, tab_recommended, tab_categories, tab_watchlist, tab_ai = st.tabs([
     "Home",
     "Recommended",
     "Categories",
-    f"Watchlist Folders ({total_saved_count})"
+    f"Watchlist Folders ({total_saved_count})",
+    "AI Assistant"
 ])
 
 
@@ -2071,3 +2303,97 @@ with tab_watchlist:
                 st.session_state.wl_folder_select = DEFAULT_FOLDERS[0]
                 _persist_active_user_watchlists()
                 st.rerun()
+
+
+# ------------------------------------------------------------------------------
+# TAB 5: AI ASSISTANT (Summaries, Semantic Discovery & Random Questions)
+# ------------------------------------------------------------------------------
+def _submit_ai_prompt(prompt_text: str):
+    """Processes an assistant prompt and appends it to session chat history."""
+    clean_p = (prompt_text or "").strip()
+    if not clean_p:
+        return
+    api_key = _get_configured_gemini_key()
+    res = _answer_assistant_query(clean_p, st.session_state.selected_talk, api_key=api_key)
+    st.session_state.assistant_messages.append({"role": "user", "content": clean_p})
+    st.session_state.assistant_messages.append({
+        "role": "assistant",
+        "content": res["answer"],
+        "talks": res["talks"],
+        "mode": res["mode"],
+    })
+
+
+with tab_ai:
+    active_key = _get_configured_gemini_key()
+    mode_badge = "Gemini AI Connected" if active_key else "Built-in ML Mode (No API Key Needed)"
+    st.html(
+        f"<div style='display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.6rem;'>"
+        f"<div class='section-heading' style='margin:0;'>TED Talks AI Assistant</div>"
+        f"<span class='catalog-meta'>{html.escape(mode_badge)}</span>"
+        f"</div>"
+    )
+
+    with st.expander("Optional: Connect a Gemini API Key for conversational answers", expanded=False):
+        st.caption(
+            "Works free with no key using local TF-IDF search and catalog/transcript summaries. "
+            "If you want richer conversational AI answers, paste a free Gemini API key (never saved to Git)."
+        )
+        key_val = st.text_input(
+            "Gemini API Key",
+            value=st.session_state.user_gemini_key,
+            type="password",
+            placeholder="AIza...",
+            key="ai_key_input",
+        )
+        if key_val != st.session_state.user_gemini_key:
+            st.session_state.user_gemini_key = key_val.strip()
+
+    q_col1, q_col2, q_col3, q_col4 = st.columns(4)
+    if q_col1.button("Summarize Active Talk", key="ai_quick_sum", width="stretch"):
+        _submit_ai_prompt(f"Summarize the talk {st.session_state.selected_talk}")
+        st.rerun()
+    if q_col2.button("3 Short Inspiring Talks", key="ai_quick_short", width="stretch"):
+        _submit_ai_prompt("Suggest 3 inspiring talks under 10 minutes")
+        st.rerun()
+    if q_col3.button("AI & Future Tech", key="ai_quick_ai", width="stretch"):
+        _submit_ai_prompt("Recommend top talks on artificial intelligence and future technology")
+        st.rerun()
+    if q_col4.button("Random Question", key="ai_random_btn", type="primary", width="stretch"):
+        _submit_ai_prompt(random.choice(ASSISTANT_SAMPLE_QUESTIONS))
+        st.rerun()
+
+    with st.form("ai_assistant_form", clear_on_submit=True):
+        f_col_in, f_col_ask, f_col_clr = st.columns([4.2, 0.9, 0.9])
+        with f_col_in:
+            ai_prompt_input = st.text_input(
+                "Ask AI Assistant",
+                placeholder="Ask for a video summary, speaker picks, or topic recommendations (e.g., short talks on resilience)...",
+                label_visibility="collapsed",
+                key="ai_user_prompt_input",
+            )
+        with f_col_ask:
+            ask_clicked = st.form_submit_button("Ask", width="stretch")
+        with f_col_clr:
+            clear_clicked = st.form_submit_button("Clear", width="stretch")
+
+        if ask_clicked and ai_prompt_input.strip():
+            _submit_ai_prompt(ai_prompt_input)
+            st.rerun()
+        elif clear_clicked:
+            st.session_state.assistant_messages = []
+            st.rerun()
+
+    if not st.session_state.assistant_messages:
+        st.info(
+            "Click 'Random Question' or any quick prompt above—or ask your own question—to summarize any TED talk or discover personalized recommendations."
+        )
+    else:
+        msgs = st.session_state.assistant_messages
+        for msg_idx, msg in enumerate(msgs):
+            with st.chat_message(msg["role"]):
+                if msg["role"] == "assistant":
+                    st.caption(f"Answered via {msg.get('mode', 'Built-in ML')}")
+                st.markdown(msg["content"])
+                if msg["role"] == "assistant" and msg.get("talks") and msg_idx == len(msgs) - 1:
+                    render_talk_cards_grid(msg["talks"], score_label="Suggested")

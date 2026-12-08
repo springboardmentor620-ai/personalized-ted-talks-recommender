@@ -245,6 +245,32 @@ class TestApplicationEndToEndAndEdgeCases(unittest.TestCase):
                 else:
                     os.environ["TED_USER_STORE_PATH"] = old_env
 
+    def test_12_ai_assistant_builtin_summary_and_recommendations(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+        self.assertFalse(at.exception)
+
+        # Quick summary button of active talk (works with zero API key)
+        at.button(key="ai_quick_sum").click().run()
+        self.assertFalse(at.exception)
+        msgs = at.session_state["assistant_messages"]
+        self.assertGreaterEqual(len(msgs), 2)
+        self.assertEqual(msgs[-1]["mode"], "Built-in ML")
+        self.assertIn("Core Thesis", msgs[-1]["content"])
+
+        # Quick random question button
+        at.button(key="ai_random_btn").click().run()
+        self.assertFalse(at.exception)
+        self.assertGreaterEqual(len(at.session_state["assistant_messages"]), 4)
+
+        # Custom duration-bounded mood prompt via assistant form
+        at.text_input(key="ai_user_prompt_input").set_value("Suggest 3 inspiring talks under 10 minutes")
+        ask_btn = [b for b in at.button if b.label == "Ask"][0]
+        ask_btn.click().run()
+        self.assertFalse(at.exception)
+        latest = at.session_state["assistant_messages"][-1]
+        self.assertTrue(len(latest["talks"]) >= 1)
+        self.assertLessEqual(float(latest["talks"][0]["duration_minutes"]), 10.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
