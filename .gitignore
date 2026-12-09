@@ -1,3 +1,7 @@
+# Secrets
+.streamlit/secrets.toml
+*.env
+
 # Python environment
 .venv/
 venv/

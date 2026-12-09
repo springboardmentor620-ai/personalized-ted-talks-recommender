@@ -1751,6 +1751,8 @@ ASSISTANT_SAMPLE_QUESTIONS = [
 
 def _get_configured_gemini_key() -> str:
     """Reads optional server-side Gemini API key from environment or Streamlit secrets."""
+    if os.environ.get("TED_DISABLE_EXTERNAL_AI") == "1":
+        return ""
     env_key = str(os.environ.get("GEMINI_API_KEY") or "").strip()
     if env_key:
         return env_key
@@ -1866,14 +1868,30 @@ def _format_talk_summary_text(rec: dict) -> str:
     return "\n".join(lines)
 
 
-def _call_gemini_grounded(prompt: str, context_talks: list, api_key: str) -> str:
-    """Calls Gemini REST API grounded in retrieved TED talks (no extra pip dependencies)."""
-    if not api_key or not context_talks:
+def _is_ted_discovery_query(prompt: str, intent: dict) -> bool:
+    """Detects whether the prompt asks for TED talks, summaries, speakers, or recommendations."""
+    q = (prompt or "").lower()
+    if intent["is_summary"] or intent["mentions_current"] or intent["max_mins"] or intent["target_vibe"]:
+        return True
+    keywords = ("ted", "talk", "talks", "video", "videos", "recommend", "suggest", "speaker", "watch", "playlist")
+    return any(re.search(rf"\b{k}\b", q) for k in keywords)
+
+
+def _call_gemini_grounded(
+    prompt: str,
+    context_talks: list,
+    api_key: str,
+    active_talk_title: str = "",
+    chat_history: list = None,
+) -> str:
+    """Calls working Gemini REST endpoints with catalog grounding and full Q&A capability."""
+    if not api_key:
         return ""
+
     ctx_blocks = []
     for i, rec in enumerate(context_talks[:4], start=1):
         tags = ", ".join(str(t) for t in parse_tags_list(rec.get("tags", []))[:5])
-        excerpt = str(rec.get("transcript_excerpt", "") or "")[:320]
+        excerpt = str(rec.get("transcript_excerpt", "") or "")[:340]
         ctx_blocks.append(
             f"{i}. Title: {rec.get('title')} | Speaker: {rec.get('main_speaker')} | "
             f"Duration: {rec.get('duration_minutes', 0):.1f} min | Views: {rec.get('views')} | "
@@ -1882,59 +1900,89 @@ def _call_gemini_grounded(prompt: str, context_talks: list, api_key: str) -> str
             f"   Transcript Excerpt: {excerpt}"
         )
 
+    history_lines = []
+    for msg in (chat_history or [])[-4:]:
+        role = "User" if msg.get("role") == "user" else "Assistant"
+        snippet = str(msg.get("content", "") or "")[:240]
+        if snippet:
+            history_lines.append(f"{role}: {snippet}")
+
     system_prompt = (
-        "You are an expert assistant inside the Personalized TED Talks Recommendation System. "
-        "Answer the user's question concisely using ONLY the grounded TED talk context below. "
-        "Include crisp bullet takeaways when summarizing, and highlight why each recommended talk fits.\n\n"
-        "RETRIEVED CATALOG TALKS:\n" + "\n".join(ctx_blocks)
+        "You are an intelligent, helpful AI Assistant built into the Personalized TED Talks Recommendation System. "
+        "You can answer ANY question clearly and accurately — including general knowledge, explanations, coding, "
+        "study/career advice, TED talk summaries, speaker deep-dives, and personalized video recommendations.\n"
+        f"Current Featured Talk on screen: {active_talk_title or 'None'}\n\n"
+        + ("RELEVANT TED TALKS FROM ARCHIVE:\n" + "\n".join(ctx_blocks) + "\n\n" if ctx_blocks else "")
+        + ("RECENT CONVERSATION:\n" + "\n".join(history_lines) + "\n\n" if history_lines else "")
+        + "Guidelines: Be clear, friendly, and concise. Use bullet points for summaries or lists. "
+        "If recommending TED talks, cite real titles and speakers from the archive context above."
     )
+
     payload = json.dumps({
-        "contents": [{"role": "user", "parts": [{"text": f"{system_prompt}\n\nUSER QUESTION: {prompt}"}]}],
-        "generationConfig": {"temperature": 0.4, "maxOutputTokens": 450},
+        "contents": [{"role": "user", "parts": [{"text": f"{system_prompt}\nUSER QUESTION: {prompt}"}]}],
+        "generationConfig": {"temperature": 0.5, "maxOutputTokens": 650},
     }).encode("utf-8")
 
-    endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
-    req = urllib.request.Request(
-        endpoint,
-        data=payload,
-        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=14) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        candidates = data.get("candidates") or []
-        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
-        text = "".join(str(p.get("text", "")) for p in parts).strip()
-        return text
-    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError):
-        return ""
+    for model_name in ("gemini-3.5-flash-lite", "gemini-flash-lite-latest"):
+        endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+        req = urllib.request.Request(
+            endpoint,
+            data=payload,
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=16) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            candidates = data.get("candidates") or []
+            parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+            text = "".join(str(p.get("text", "")) for p in parts).strip()
+            if text:
+                return text
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError):
+            continue
+    return ""
 
 
 def _answer_assistant_query(prompt: str, active_talk_title: str, api_key: str = "") -> dict:
-    """Answers greetings, summaries, or recommendation prompts cleanly."""
+    """Answers general questions, summaries, or recommendations via Gemini AI with ML fallback."""
     clean_prompt = (prompt or "").strip()
     if not clean_prompt:
-        return {"answer": "Ask me to summarize a talk or recommend videos by topic, speaker, mood, or time.", "talks": [], "mode": "Built-in ML"}
+        return {"answer": "Ask me anything — summaries, TED recommendations, or general questions!", "talks": [], "mode": "Built-in ML"}
 
     lower_p = clean_prompt.lower()
-    if re.fullmatch(r"(?:hi+|hello+|hey+|good\s+(?:morning|afternoon|evening)|yo|sup|help|who are you|what can you do|thanks|thank you)[!?. ]*", lower_p):
+    is_greeting = bool(
+        re.fullmatch(
+            r"(?:hi+|hello+|hey+|good\s+(?:morning|afternoon|evening)|yo|sup|help|who are you|what can you do|thanks|thank you)[!?. ]*",
+            lower_p,
+        )
+    )
+    if is_greeting:
         if "thank" in lower_p:
-            return {"answer": "You're welcome! Let me know if you want another summary or talk suggestion.", "talks": [], "mode": "Built-in ML"}
+            return {"answer": "You're welcome! Ask anytime if you need another summary, video pick, or answer.", "talks": [], "mode": "Built-in ML"}
         return {
-            "answer": "Hi! I am the **TED AI Assistant**. Ask me to summarize a featured talk, pick a sample question from the dropdown, or ask for suggestions like *'3 inspiring talks under 10 minutes'*.",
+            "answer": "Hi! I am the **TED AI Assistant**. Ask me any question — summarize talks, get video suggestions by mood or runtime, or explore any topic!",
             "talks": [],
             "mode": "Built-in ML",
         }
 
     intent = _parse_assistant_intent(clean_prompt)
+    is_ted_req = _is_ted_discovery_query(clean_prompt, intent)
     desired_k = 1 if (intent["is_summary"] and intent["mentions_current"]) else intent["count"]
     context_talks = _retrieve_assistant_talks(clean_prompt, active_talk_title, intent, top_k=max(desired_k, 3))
 
     if api_key:
-        ai_text = _call_gemini_grounded(clean_prompt, context_talks, api_key)
+        history = st.session_state.get("assistant_messages", [])
+        ai_text = _call_gemini_grounded(
+            clean_prompt,
+            context_talks,
+            api_key,
+            active_talk_title=active_talk_title,
+            chat_history=history,
+        )
         if ai_text:
-            return {"answer": ai_text, "talks": context_talks[:desired_k], "mode": "Gemini AI"}
+            attached_talks = context_talks[:desired_k] if is_ted_req else []
+            return {"answer": ai_text, "talks": attached_talks, "mode": "Gemini AI"}
 
     if not context_talks:
         return {
