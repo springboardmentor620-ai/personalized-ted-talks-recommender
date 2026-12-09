@@ -501,7 +501,7 @@ def inject_design_system():
         aspect-ratio: 16 / 9;
         width: 100%;
         border-radius: 11px;
-        overflow: clip;
+        overflow: hidden;
         background: linear-gradient(135deg, #0F172A 0%, #334155 100%);
         display: block;
     }
@@ -514,6 +514,8 @@ def inject_design_system():
         pointer-events: none;
     }
     .seed-poster img {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
@@ -687,7 +689,8 @@ def inject_design_system():
         color: var(--ink-primary) !important;
         border-color: var(--border-hairline) !important;
     }
-    [class*="st-key-card_box_"] button[data-testid="stPopoverButton"] svg {
+    [class*="st-key-card_box_"] [data-testid="stPopover"] svg,
+    [class*="st-key-card_box_"] [data-testid="stPopover"] [data-testid="stIconMaterial"] {
         display: none !important;
     }
     .card-footer-inline {
@@ -724,13 +727,14 @@ def inject_design_system():
         position: relative;
         aspect-ratio: 16 / 9;
         width: 100%;
-        overflow: clip;
+        overflow: hidden;
+        flex: 0 0 auto;
         background: linear-gradient(135deg, #0F172A 0%, #334155 100%);
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        display: block;
     }
     .card-media img {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;
@@ -741,6 +745,11 @@ def inject_design_system():
         transform: scale(1.05);
     }
     .card-fallback-label {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         color: rgba(255, 255, 255, 0.88);
         font-weight: 700;
         font-size: 0.85rem;
@@ -748,12 +757,12 @@ def inject_design_system():
         text-transform: uppercase;
     }
     .card-body {
-        padding: 1rem 1.1rem 0.95rem 1.1rem;
+        padding: 0.95rem 1.05rem 0.9rem 1.05rem;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        flex: 1 1 auto;
-        gap: 0.6rem;
+        height: 11.4rem;
+        gap: 0.5rem;
     }
     .card-eyebrow {
         display: flex;
@@ -1056,12 +1065,13 @@ def load_recommender_system():
     title_to_idx = {str(rec["title"]).lower().strip(): idx for idx, rec in enumerate(records)}
     popular_tags = sorted({tag for tag_set in tags_list for tag in tag_set})
     all_vibes = sorted(list(positive_vibes))
+    all_titles_sorted = sorted(df["title"].astype(str).tolist())
 
-    return df, records, search_vectorizer, search_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes
+    return df, records, search_vectorizer, search_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes, all_titles_sorted
 
 
 with st.spinner("Loading talks catalog..."):
-    df, records, search_vectorizer, search_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes = load_recommender_system()
+    df, records, search_vectorizer, search_matrix, sim_content, sim_collab, title_to_idx, popular_tags, all_vibes, all_titles_sorted = load_recommender_system()
 
 
 # ==============================================================================
@@ -1370,8 +1380,6 @@ def render_talk_cards_grid(
         st.info(empty_msg)
         return
 
-    folder_names = list(st.session_state.watchlist_folders.keys()) or list(DEFAULT_FOLDERS)
-    other_folders = [f for f in folder_names if f != "Watch Later"]
     wl_list = st.session_state.watchlist_folders.setdefault("Watch Later", [])
 
     for row_start in range(0, len(recs), 3):
@@ -1455,24 +1463,6 @@ def render_talk_cards_grid(
                                     wl_list.append(raw_title)
                                 _persist_active_user_watchlists()
                                 st.rerun()
-
-                            if other_folders:
-                                target_other = st.selectbox(
-                                    "Other folder",
-                                    options=other_folders,
-                                    key=f"dots_fld_{grid_key}_{idx}",
-                                    label_visibility="collapsed",
-                                )
-                                other_items = st.session_state.watchlist_folders[target_other]
-                                in_other = raw_title in other_items
-                                other_lbl = f"Saved in {target_other}" if in_other else f"+ Save to {target_other}"
-                                if st.button(other_lbl, key=f"dots_save_{grid_key}_{idx}", width="stretch"):
-                                    if in_other:
-                                        other_items.remove(raw_title)
-                                    else:
-                                        other_items.append(raw_title)
-                                    _persist_active_user_watchlists()
-                                    st.rerun()
 
                             if active_folder and active_folder != "Watch Later":
                                 cur_folder_list = st.session_state.watchlist_folders.get(active_folder, [])
@@ -1715,11 +1705,11 @@ def _shuffle_talk_cb():
 
 def _pivot_talk_cb():
     """Pivots from a recommended talk dropdown to explore it as the new seed."""
-    choice = st.session_state.get("pivot_select", "Explore a recommendation...")
-    if choice != "Explore a recommendation...":
+    choice = st.session_state.get("pivot_select", "Pivot to talk...")
+    if choice != "Pivot to talk...":
         st.session_state.selected_talk = choice
         st.session_state.search_bar_input = ""
-        st.session_state.pivot_select = "Explore a recommendation..."
+        st.session_state.pivot_select = "Pivot to talk..."
 
 
 def _set_topic_preset_cb(tags_list: list):
@@ -2272,9 +2262,9 @@ with tab_home:
             st.session_state.save_target_folder_select = folder_names[0]
 
         section_label = f"Matching & Similar Talks ({len(recs)})" if matched_talks else f"Recommended Next ({len(recs)})"
-        col_head, col_folder, col_save, col_pivot = st.columns([2.4, 1.3, 1.1, 1.5])
+        col_head, col_folder, col_save, col_pivot = st.columns([2.35, 1.25, 1.05, 1.55], vertical_alignment="center")
         with col_head:
-            st.html(f"<div class='section-heading'>{section_label}</div>")
+            st.html(f"<div class='section-heading' style='margin:0;'>{section_label}</div>")
         with col_folder:
             target_folder = st.selectbox(
                 "Save to folder",
@@ -2295,7 +2285,7 @@ with tab_home:
                 st.rerun()
         with col_pivot:
             if recs:
-                pivot_options = ["Explore a recommendation..."] + [r["title"] for r in recs]
+                pivot_options = ["Pivot to talk..."] + [r["title"] for r in recs]
                 st.selectbox(
                     "Explore next",
                     options=pivot_options,
@@ -2446,7 +2436,6 @@ with tab_watchlist:
     with col_create_btn:
         st.button("+ Create Folder", width="stretch", on_click=_create_folder_cb)
 
-    all_titles_sorted = sorted(list(df["title"]))
     col_add_talk, col_add_btn = st.columns([4.2, 1.0])
     with col_add_talk:
         picked_to_add = st.selectbox(
